@@ -11,7 +11,7 @@ async function main() {
   const cleanup = setInterval(() => app.get(Cleanup).run().catch(() => console.error('Temporary-file cleanup failed')), 600000);
   cleanup.unref();
   app.enableShutdownHooks();
-  await app.listen(Number(process.env.PORT || 8000), '127.0.0.1');
+  await app.listen(Number(process.env.PORT || 8000), '0.0.0.0');
   console.log('NestJS API: http://127.0.0.1:' + (process.env.PORT || 8000));
 }
 main().catch(() => { console.error('Unable to start the NestJS API. Check backend configuration.'); process.exitCode = 1; });
