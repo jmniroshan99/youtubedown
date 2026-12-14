@@ -1,73 +1,43 @@
-# Deploy the frontend to Netlify through GitHub
+# Netlify + GitHub — NestJS
 
-The Git remote is `https://github.com/jmniroshan99/youtubedown`, branch `main`. The root `netlify.toml` already configures the Vite frontend, Node.js 24, SPA routing and response headers. Keep that file in the repository root.
+This guide replaces the former frontend-only deployment. Netlify runs the NestJS API, background media worker and scheduled cleanup. Supabase supplies identities and private files; Upstash Redis supplies temporary operational state.
 
-## 1. Connect the repository
+## Configure
 
-In [Netlify](https://app.netlify.com/start), choose **Import an existing project**, select **GitHub**, authorize the Netlify GitHub App for this repository, and select `jmniroshan99/youtubedown`. Use production branch `main`.
+1. Connect the repository and retain its root `netlify.toml`. Remove old dashboard base/build/publish overrides.
+2. Confirm base `backend`, publish `../frontend/dist`, and functions `netlify/functions` relative to the base. Node.js 24 is configured. Netlify installs backend dependencies; the build installs frontend dependencies, prepares Linux binaries, compiles NestJS and builds Vite.
+3. Set **Build** variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_API_BASE_URL=/backend`. Remove the old tunnel API URL. An empty API value also uses `/backend`.
+4. Set **Functions** variables: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `WORKER_SECRET`, and `ALLOWED_ORIGINS=https://YOUR-SITE.netlify.app`. Origins must be exact; separate multiple domains with commas.
+5. Generate `WORKER_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Use at least 32 characters. Never expose server keys in `VITE_` values.
+6. Media setup records Netlify's build-time deployment URL in the public media manifest, so the API invokes the worker from the same deployment, including previews and rollbacks. `SITE_URL` is an optional HTTPS origin fallback, followed by Netlify's runtime `URL`. Do not use the old API tunnel.
+7. Deploy. Require functions `api`, `media-background` and scheduled `cleanup`. Check build logs for media setup and compilation.
 
-Confirm the settings read from `netlify.toml`:
+Keep the Supabase `downloads` bucket private. Enable anonymous sign-ins for guests. Apply the original SQL migration once only for a new project; upgrades need no reset. Set Supabase Auth's Site URL and exact `/auth/callback` and `/reset-password` URLs to the frontend.
 
-| Setting | Value |
-|---|---|
-| Base directory | `frontend` |
-| Build command | `npm run build` |
-| Publish directory | `dist`, relative to the base directory |
-| Node.js version | `24` |
+Run `npm run preflight` locally before copying the server settings to Netlify. This reads `backend/.env`, verifies Supabase DNS/table/private Storage access, checks the worker secret, and sends a read-only Redis PING. Credentials are not printed. An unresolved Supabase hostname needs the active project's URL and matching keys in both backend and frontend configuration.
 
-Do not enter `frontend/dist` as the publish directory when the base is already `frontend`. Netlify installs the locked frontend dependencies before building. The root SPA rewrite lets `/downloads`, `/auth/callback` and other frontend routes survive direct navigation.
+Your Netlify account must support background functions. See [background functions](https://docs.netlify.com/build/functions/background-functions/) and [limits](https://docs.netlify.com/build/functions/configuration/).
 
-Netlify's official guides cover [Vite deployment](https://docs.netlify.com/build/frameworks/framework-setup-guides/vite/) and [GitHub repository authorization](https://docs.netlify.com/build/git-workflows/repo-permissions-linking/).
+## Runtime
 
-## 2. Set frontend build variables
+The browser calls `/backend/api/...` with a Supabase bearer token. A redirect before the SPA fallback routes these requests to NestJS, which verifies identities and validates bodies.
 
-Add these in Netlify's project environment variables, with the **Builds** scope. Use the existing names exactly:
+Analysis/download requests store owner-scoped Redis state and await acceptance of an HMAC-signed background invocation. The worker verifies its signature, claims the job and runs yt-dlp through a proxy that rejects private destinations and pins DNS answers. Media subprocesses receive no application credentials.
 
-| Variable | Value |
-|---|---|
-| `VITE_SUPABASE_URL` | The existing public Supabase project URL from `frontend/.env.example` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | The existing public publishable key from that example or your configured frontend environment |
-| `VITE_API_BASE_URL` | The real public HTTPS backend origin, such as `https://api.yourdomain.com` |
-| `VITE_TURNSTILE_SITE_KEY` | Optional existing public Turnstile site key, if CAPTCHA is configured |
+The worker uploads to private Supabase Storage. The browser polls the job and requests an owner-verified signed URL. Large video responses never pass through the API.
 
-The API value must be the backend origin, without `/api`, `/health` or a query string. `127.0.0.1`, `localhost` and the local-only Vite `/backend` proxy do not work for a hosted frontend. When the variable is empty, the exact production hostname in `frontend/src/publicDeployment.json` can use that file's public API fallback. Other hostnames and local development do not use the fallback. Explicit nonempty `VITE_API_BASE_URL` configuration takes precedence, except for an exact known retired tunnel listed in that metadata; that older deployment address migrates to the verified current endpoint. To intentionally publish an unconnected interface, leave the variable unset and clear the public fallback too.
+Cleanup scans opaque filenames with hard-expiry timestamps, independently of job JSON. It runs every ten minutes on the published production deploy. Preview files in the shared bucket are reclaimed by that production sweep.
 
-Vite embeds these public values during the build. After changing them, trigger a new deploy. Netlify does not obtain your ignored local `.env.local` file from GitHub; set the variables in Netlify. See [Netlify build environment variables](https://docs.netlify.com/build/configure-builds/environment-variables/).
+## Limits and verification
 
-Never add `SUPABASE_SECRET_KEY`, service-role credentials, Redis credentials, OAuth secrets or private server settings to `VITE_*` or the Netlify frontend environment. The public publishable key is intended for browser use; authorization still depends on Supabase policies and server identity/ownership checks.
+Defaults: output 100 MB, duration 30 minutes, processing 720 seconds, analysis 150 seconds. Netlify permits background execution up to 15 minutes. Only known source durations are accepted. Slow/large sources can exceed these budgets; use smaller formats or another worker host. DRM, playlists, live streams, private addresses and nonstandard ports are rejected. Sources may block data-center IPs.
 
-## 3. Keep the backend separately hosted
+Signed URLs last five minutes. Logical availability defaults to 30 minutes. Physical deletion follows hard expiry, including one hour of transfer grace, and the next sweep. Do not make the bucket public or delete files immediately after signing.
 
-For the selected free/no-card setup using the current PC, see [PC_BACKEND_TUNNEL.md](PC_BACKEND_TUNNEL.md). [FREE_BACKEND_HOSTING.md](FREE_BACKEND_HOSTING.md) also records conditional cloud-host alternatives; no paid resources have been provisioned.
+1. Open `/backend/health`; require JSON `status: "ready"`. HTML means routing is wrong. Health checks configuration, Redis, the provider table and the media build manifest; it does not prove a source download succeeds.
+2. Start a guest session and analyze a short public video. Require actual formats.
+3. Select a smaller format and Download. Confirm a completed job and successful signed Storage download.
+4. Check owner isolation, admin-only provider edits, cancellation and scheduled cleanup logs.
+5. Confirm files disappear after hard expiry.
 
-This repository's FastAPI API, Celery worker, scheduler, Redis and guarded egress are separate long-running Docker services. The Netlify Vite build does not run that Compose stack. A frontend deployment alone does not make media analysis, preparation or downloads available.
-
-Host the existing backend stack on an appropriate Docker host with persistent service operation, adequate temporary media resources, a domain and HTTPS. Preserve its existing `backend/.env`, secret names, private network, guarded egress and private Storage setup. The existing production deployment command is:
-
-```powershell
-docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml up -d --build
-```
-
-On that host, configure `.env.production` using `.env.production.example`, with a real `API_DOMAIN` and `API_EMAIL`. Configure the existing backend environment separately, and keep both environment files out of Git. Provisioning a host/domain or selecting a paid service is a separate step; none is created by connecting Netlify to GitHub.
-
-Set `ALLOWED_ORIGINS` on the hosted backend to the exact deployed frontend origin, for example `https://your-site.netlify.app`, plus any other origins you explicitly retain. Use the production Compose override on the public backend; the local override replaces origins with localhost values. Recreate the backend services after environment changes.
-
-Your backend's `/health` endpoint must return HTTP 200 and `status: ready`. The frontend must be able to reach it over HTTPS with the correct CORS origin. Media files continue streaming from private temporary Storage rather than through Netlify.
-
-## 4. Configure the production authentication URLs
-
-Once Netlify gives you the real site URL, follow [SOCIAL_SIGN_IN.md](SOCIAL_SIGN_IN.md): set Supabase's Site URL to the production frontend origin and add its exact `/auth/callback` and `/reset-password` redirect URLs. Retain any local redirect URLs still in use. Provider callbacks continue pointing to Supabase's `/auth/v1/callback`; they do not become the Netlify callback.
-
-This is required configuration work in the existing hosted project. No Supabase settings are changed merely by committing this guide. Guest access, existing accounts and Google/Facebook code remain in place.
-
-## 5. Verify the deployed application
-
-1. Open the Netlify URL and directly reload `/downloads` to verify SPA routing.
-2. Use the connection check to confirm the public backend is ready and CORS allows the production frontend.
-3. Verify a real guest session and configured account/social flows.
-4. Analyze a permitted public sample. Pasting must only analyze; select a format and click Download to prepare a file.
-5. Verify the final attachment name and Save file fallback before claiming public download functionality.
-
-The local Fortinet certificate trust failure documented in [SOURCE_TLS_DIAGNOSIS.md](SOURCE_TLS_DIAGNOSIS.md) is specific to the observed backend connection path. Moving the frontend to Netlify does not repair that backend network/trust configuration. Access restrictions must remain enforced.
-
-After linking GitHub, pushes to the configured production branch trigger Netlify builds/deployments. Review each deployment's result in Netlify before sharing its URL as a working service.
+`not_configured`: check Functions environment scopes. `redis_unavailable`: verify Upstash REST credentials. `media_not_installed`: inspect media setup in the build. `WORKER_UNAVAILABLE`: check background-function availability, deployment URL variables and the shared secret. Queued tasks that never run eventually report timeout.

@@ -29,3 +29,5 @@ dist/
 *.local
 .vercel/
 /.runtime/
+/backend/bin/
+/backend/.local-data/

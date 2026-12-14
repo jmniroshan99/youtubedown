@@ -1,6 +1,14 @@
 export type MediaFailureStage = "analysis" | "download";
 
 const messages: Record<string, string> = {
+  PROCESSING_TIMEOUT: "Preparation took too long. Choose a smaller format or a shorter video.",
+  MEDIA_NOT_INSTALLED: "The server's media tools are missing. Please contact the site owner.",
+  WORKER_UNAVAILABLE: "Media processing is temporarily unavailable. Please try again shortly.",
+  SOURCE_AUTH_REQUIRED: "The source requires a login or verification. Try another public video.",
+  SOURCE_ACCESS_DENIED: "The source refused access to this video from the server.",
+  TLS_VERIFICATION_FAILED: "The server could not verify the source's HTTPS certificate.",
+  NETWORK_TIMEOUT: "The source took too long to respond. Please try again later.",
+  UPLOAD_FAILED: "The prepared file could not be stored. Please try again shortly.",
   UNSUPPORTED_URL: "This link is not supported. Try the video's own page or a direct media link.",
   SOURCE_DISABLED: "This source has been disabled by the site administrator.",
   ADAPTER_UNAVAILABLE: "This source needs a server adapter that is not available yet.",

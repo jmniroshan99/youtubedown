@@ -1,4 +1,7 @@
 @echo off
+setlocal
 cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\verify-website-support.ps1"
+call npm run check
 if errorlevel 1 exit /b 1
+echo Automated NestJS and frontend checks passed. See docs\NESTJS_VERIFICATION.md for hosted checks.
+pause

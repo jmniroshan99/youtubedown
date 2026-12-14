@@ -21,7 +21,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Busy, Notice } from "./components/feedback";
 import { ServiceStatus } from "./components/ServiceStatus";
 import { Button } from "./components/ui/button";
@@ -30,6 +30,7 @@ import { configurationError, errorMessage, supabase } from "./lib";
 import Home from "./pages/Home";
 import { useServiceReady } from "./queries";
 import { runAuthAction } from "./guestSession";
+import { localDevelopment } from "./localSession";
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Providers = lazy(() => import("./pages/Providers"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
@@ -71,9 +72,9 @@ function Guard({ children }: { children: ReactNode }) {
         {busy ? "Starting guest session…" : "Continue as guest"}
       </Button>
       {error && <Notice kind="error">{error}</Notice>}
-      <p>
+      {!localDevelopment && <p>
         <Link to="/login">Sign in to an existing account</Link>
-      </p>
+      </p>}
     </section>
   );
 }
@@ -240,7 +241,7 @@ export default function App() {
             >
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </Button>
-            {session && !guest ? (
+            {!localDevelopment && (session && !guest ? (
               <Button
                 variant="secondary"
                 size="small"
@@ -262,7 +263,7 @@ export default function App() {
                   <ArrowUpRight size={15} />
                 </Link>
               </Button>
-            )}
+            ))}
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
@@ -274,7 +275,13 @@ export default function App() {
             </Notice>
           )}
           {signOutError && <Notice kind="error">{signOutError}</Notice>}
-          {guest && (
+          {localDevelopment && (
+            <aside className="guest-banner" aria-label="Local guest workspace">
+              <strong>Local testing</strong>
+              <span>Guest workspace on this PC. Files are temporary and account sign-in is disabled.</span>
+            </aside>
+          )}
+          {!localDevelopment && guest && (
             <aside className="guest-banner" aria-label="Guest workspace">
               <strong>Guest workspace</strong>
               <span>
@@ -305,17 +312,17 @@ export default function App() {
               />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/help" element={<Help />} />
-              <Route path="/login" element={<AuthPage mode="login" />} />
-              <Route path="/register" element={<AuthPage mode="register" />} />
+              <Route path="/login" element={localDevelopment ? <Navigate to="/" replace /> : <AuthPage mode="login" />} />
+              <Route path="/register" element={localDevelopment ? <Navigate to="/" replace /> : <AuthPage mode="register" />} />
               <Route
                 path="/forgot-password"
-                element={<AuthPage mode="forgot" />}
+                element={localDevelopment ? <Navigate to="/" replace /> : <AuthPage mode="forgot" />}
               />
               <Route
                 path="/reset-password"
-                element={<AuthPage mode="reset" />}
+                element={localDevelopment ? <Navigate to="/" replace /> : <AuthPage mode="reset" />}
               />
-              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/auth/callback" element={localDevelopment ? <Navigate to="/" replace /> : <AuthCallback />} />
               <Route
                 path="*"
                 element={

@@ -35,13 +35,11 @@ describe("authenticated API requests", () => {
     expect(init?.headers).toMatchObject({ Authorization: "Bearer test-token" });
     expect(init?.cache).toBe("no-store");
   });
-  it("does not fetch or invent success when the backend is unconfigured", async () => {
+  it("uses the Netlify API on the same origin when no API URL is set", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "");
     const { api } = await import("../src/lib");
-    await expect(api("/api/downloads")).rejects.toMatchObject({
-      code: "NOT_CONFIGURED",
-    });
-    expect(fetch).not.toHaveBeenCalled();
+    await api("/api/downloads");
+    expect(fetch).toHaveBeenCalledWith("/backend/api/downloads", expect.any(Object));
   });
   it("does not call private endpoints while signed out", async () => {
     getSession.mockResolvedValue({ data: { session: null } });
@@ -102,7 +100,7 @@ describe("authenticated API requests", () => {
     const { api } = await import("../src/lib");
     await expect(api("/api/downloads")).rejects.toMatchObject({
       code: "SERVICE_UNAVAILABLE",
-      message: expect.stringContaining("diagnose.bat"),
+      message: expect.stringContaining("npm run dev"),
     });
   });
 });

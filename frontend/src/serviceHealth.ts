@@ -3,9 +3,9 @@ export function serviceMessage(status: string, local: boolean) {
     checking: "Checking the download service…",
     ready: "The download service is ready.",
     not_configured: local
-      ? "Backend setup is incomplete. Check VITE_API_BASE_URL and the server-only SUPABASE_SECRET_KEY, then run start.bat. Never put the server key in a VITE variable."
+      ? "Backend setup is incomplete. Run npm run preflight to check Supabase, Redis and the worker secret, then run start.bat. Keep server credentials out of VITE variables."
       : "The download service has not been configured. Please contact the site owner.",
-    gateway_unavailable: "The local gateway is running but cannot reach the API. Run diagnose.bat to check the API container.",
+    gateway_unavailable: "The frontend cannot reach the NestJS API. Check the backend configuration.",
     redis_unavailable:
       "The download queue is offline. The server needs its Redis service running.",
     database_unavailable:
@@ -15,14 +15,16 @@ export function serviceMessage(status: string, local: boolean) {
     database_schema_missing:
       "The youtubedown database tables are missing. Complete the first-time database setup in START_HERE.md.",
     worker_unavailable:
-      "The processing worker is offline or still starting. Start the worker and check the connection again.",
+      "The media worker is unavailable. Check Netlify background functions and the worker secret.",
+    media_not_installed:
+      "The media tools are missing. Run npm run media:setup --prefix backend locally, or check the Netlify build log.",
     invalid_response:
       "The configured API address did not return a valid health response. Check that it points to the backend, not the frontend website.",
     backend_unreachable: local
-      ? "The local backend is not responding. Open Docker Desktop, then run start.bat. If it still fails, run diagnose.bat."
+      ? "The NestJS backend is not responding. Run start.bat or npm run dev and check backend/.env."
       : "The download backend is not responding. Please try again shortly.",
     unreachable: local
-      ? "Cannot connect to the backend. Run diagnose.bat to check the API address, Docker services and CORS settings."
+      ? "Cannot connect to the NestJS backend. Run npm run dev and check backend/.env."
       : "Cannot connect to the download service. The server may be offline or its HTTPS/CORS configuration may need attention.",
   };
   return (

@@ -17,6 +17,7 @@ const CaptchaDialog = lazy(() => import("./components/CaptchaDialog"));
 import { settingsOptions } from "./queries";
 import { clearPrivateState } from "./queryClient";
 import { observeRecoveryAuth } from "./recoveryAuth";
+import { localDevelopment, subscribeLocalSession } from "./localSession";
 
 // Register while modules load so an initial recovery event is retained before
 // lazy routes or account-switch remounts can subscribe to it.
@@ -53,7 +54,7 @@ function initialTheme(): Theme {
 export function AppProvider({ children }: { children: ReactNode }) {
   const query = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(!!supabase);
+  const [loading, setLoading] = useState(localDevelopment || !!supabase);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
   const [challenge, setChallenge] = useState(false);
   const captcha = useRef<{
@@ -62,7 +63,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     reject: (error: Error) => void;
   } | null>(null);
   const getCaptchaToken = useCallback((): Promise<string | undefined> => {
-    if (!import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim())
+    if (localDevelopment || !import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim())
       return Promise.resolve(undefined);
     if (captcha.current) return captcha.current.promise;
     let resolve!: (token: string) => void;
@@ -101,11 +102,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const userId = session?.user.id;
   useEffect(() => {
-    if (!supabase) return;
     let alive = true;
     let currentUser: string | null | undefined;
-    // INITIAL_SESSION supplies the first value; a second getSession request is unnecessary.
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const changed = (next: Session | null) => {
       if (!alive) return;
       const nextUser = next?.user.id ?? null;
       if (currentUser !== nextUser) {
@@ -117,7 +116,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setSession(next);
       setLoading(false);
-    });
+    };
+    if (localDevelopment) {
+      const unsubscribe = subscribeLocalSession(changed);
+      return () => { alive = false; unsubscribe(); };
+    }
+    if (!supabase) return;
+    // INITIAL_SESSION supplies the first value; a second getSession request is unnecessary.
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => changed(next));
     return () => {
       alive = false;
       data.subscription.unsubscribe();
@@ -135,7 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
   useEffect(() => {
-    if (!userId || !supabase) return;
+    if (localDevelopment || !userId || !supabase) return;
     let alive = true;
     void query
       .fetchQuery(settingsOptions(userId))

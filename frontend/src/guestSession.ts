@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib";
 import { sessionFailure } from "./sessionErrors";
+import { ensureLocalSession, localDevelopment } from "./localSession";
 
 let pending: Promise<Session> | null = null;
 let authTail: Promise<unknown> = Promise.resolve();
@@ -22,6 +23,7 @@ export function runAuthAction<T>(action: () => Promise<T>): Promise<T> {
 export function ensureGuestSession(
   getCaptcha: () => Promise<string | undefined>,
 ): Promise<Session> {
+  if (localDevelopment) return ensureLocalSession();
   if (pending) return pending;
   pending = runAuthAction(async () => {
     if (!supabase)

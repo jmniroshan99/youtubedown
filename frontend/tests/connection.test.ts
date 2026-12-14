@@ -24,9 +24,9 @@ describe("development connection routing", () => {
     expect(resolveSupabaseUrl("", false, "site.netlify.app", authDeployment)).toBe("");
   });
   const deployment = { hostname: "site.netlify.app", apiBaseUrl: "https://public-api.example.test/" };
-  it("uses the public deployment fallback for an unset production variable on its exact frontend host", () => {
+  it("uses the same-origin NestJS API when the API variable is unset", () => {
     for (const empty of ["", "   "])
-      expect(resolveApiBase(empty, false, "site.netlify.app", deployment)).toBe("https://public-api.example.test");
+      expect(resolveApiBase(empty, false, "site.netlify.app", deployment)).toBe("/backend");
   });
   it("keeps explicit environment configuration ahead of public deployment metadata", () => {
     expect(resolveApiBase("https://configured.example.test/", false, "site.netlify.app", deployment)).toBe("https://configured.example.test");
@@ -39,8 +39,8 @@ describe("development connection routing", () => {
     expect(resolveApiBase("https://configured.example.test", false, "site.netlify.app", migrated)).toBe("https://configured.example.test");
   });
   it("does not send local-development or another site's sessions to the deployment fallback", () => {
-    expect(resolveApiBase("", true, "site.netlify.app", deployment)).toBe("");
-    expect(resolveApiBase("", false, "another.netlify.app", deployment)).toBe("");
+    expect(resolveApiBase("", true, "site.netlify.app", deployment)).toBe("/backend");
+    expect(resolveApiBase("", false, "another.netlify.app", deployment)).toBe("/backend");
     expect(resolveApiBase("http://localhost:8000", true, "localhost", deployment)).toBe("/backend");
   });
   it("uses one origin and IPv4 for either local frontend hostname", () => {

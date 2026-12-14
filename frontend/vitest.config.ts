@@ -6,5 +6,6 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
     restoreMocks: true,
+    env: { VITE_LOCAL_DEVELOPMENT: "false" },
   },
 });

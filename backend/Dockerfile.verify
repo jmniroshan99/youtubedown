@@ -1,7 +1,19 @@
-# Build the unchanged production runtime first: docker compose build worker
-FROM videoflow-worker:latest
-USER root
-COPY requirements-dev.txt /tmp/requirements-dev.txt
-RUN pip install --no-cache-dir -r /tmp/requirements-dev.txt
-USER 10001:10001
-WORKDIR /workspace/backend
+# Verification only; Netlify Functions remains the deployment target.
+FROM public.ecr.aws/lambda/nodejs:24
+WORKDIR /var/task/backend
+COPY package.json package-lock.json ./
+RUN --mount=type=secret,id=verify_ca \
+    if [ -f /run/secrets/verify_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/verify_ca; fi; \
+    npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=0
+COPY scripts/prepare-media.mjs ./scripts/prepare-media.mjs
+RUN --mount=type=secret,id=verify_ca \
+    if [ -f /run/secrets/verify_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/verify_ca; fi; \
+    npm run media:setup
+COPY tsconfig.json ./
+COPY src ./src
+COPY netlify ./netlify
+COPY scripts ./scripts
+COPY test ./test
+RUN npm test && node scripts/verify-media.mjs
+ENTRYPOINT ["/var/lang/bin/node"]
+CMD ["-e", "console.log('Lambda Node.js 24 verification passed')"]

@@ -12,7 +12,7 @@ export function jobsPollInterval(jobs: Job[] | undefined, failed: boolean) {
 
 export function useDownloadJobs(userId: string, offset: number) {
   const visible = usePageVisible();
-  // Jobs now live in Redis with a TTL. Database Realtime cannot observe them.
+  // Jobs live in hosted Redis with a TTL. Database Realtime cannot observe them.
   // Visible, bounded polling is the fallback and never opens a database channel.
   return useQuery({
     queryKey: privateKey(userId, "jobs", offset),

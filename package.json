@@ -1,0 +1,18 @@
+{
+  "name": "youtubedown-workspace",
+  "private": true,
+  "version": "2.0.0",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:cloud": "node scripts/dev.mjs --cloud",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "build:netlify": "npm run media:setup --prefix backend && npm run build",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "test:redis": "npm run test:redis --prefix backend",
+    "verify:linux": "docker build --file backend/Dockerfile.verify --tag youtubedown-nest-verification backend",
+    "preflight": "npm run preflight --prefix backend",
+    "check": "npm run build && npm test && npm run lint --prefix frontend"
+  }
+}

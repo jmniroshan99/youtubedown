@@ -1,4 +1,5 @@
 @echo off
-cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-netlify-backend.ps1" %*
-if errorlevel 1 exit /b 1
+echo The NestJS backend deploys with the frontend on Netlify.
+echo Configure docs\NETLIFY_GITHUB_DEPLOY.md variables and deploy the repository.
+echo For local development, run start.bat.
+pause

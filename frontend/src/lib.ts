@@ -5,13 +5,14 @@ import type { DatabaseSchema } from "./database.types";
 import { privateRequestSignal } from "./requestScope";
 import publicDeployment from "./publicDeployment.json";
 import { getSupabaseUrl } from "./publicConfig";
+import { getLocalSession, localDevelopment } from "./localSession";
 export const cn = (...values: ClassValue[]) => clsx(values);
 const url = getSupabaseUrl();
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 export const configurationError =
-  !url || !key ? "Supabase configuration is missing." : "";
+  !localDevelopment && (!url || !key) ? "Supabase configuration is missing." : "";
 export const supabase =
-  url && key
+  !localDevelopment && url && key
     ? createClient<DatabaseSchema>(url, key, {
         auth: {
           flowType: "pkce",
@@ -21,18 +22,21 @@ export const supabase =
         },
       })
     : null;
-export const apiBase = resolveApiBase(
+export const apiBase = localDevelopment ? "/backend" : resolveApiBase(
   import.meta.env.VITE_API_BASE_URL || "",
   import.meta.env.DEV,
   window.location.hostname,
   publicDeployment,
 );
+export async function getApiSession() {
+  return localDevelopment ? getLocalSession() : (await supabase?.auth.getSession())?.data.session;
+}
 export function checkApiBase(
   base: string,
   page: Location | URL = window.location,
 ): string {
   if (!base) return "The download service has not been connected yet.";
-  if (base === "/backend" && import.meta.env.DEV && isLoopback(page.hostname))
+  if (base === "/backend")
     return "";
   try {
     const parsed = new URL(base);
@@ -72,7 +76,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...(init.signal ? [init.signal] : []),
   ]);
   signal.throwIfAborted();
-  const session = (await supabase?.auth.getSession())?.data.session;
+  const session = await getApiSession();
   signal.throwIfAborted();
   if (!session)
     throw new ApiError(
@@ -93,7 +97,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (error instanceof TypeError)
       throw new ApiError(
         isLoopback(window.location.hostname)
-          ? "Cannot reach the download backend. Run start.bat with Docker Desktop running, or run diagnose.bat to identify the problem."
+          ? "Cannot reach the NestJS backend. Run npm run dev from the project folder, then check backend/.env."
           : "Cannot reach the download service. Use Check connection below; the server may be offline or its HTTPS/CORS configuration may need attention.",
         "SERVICE_UNAVAILABLE",
       );

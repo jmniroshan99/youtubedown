@@ -1,7 +1,10 @@
-.env
+node_modules
+dist
+bin
+.env*
+.local-data
 .venv
 __pycache__
-.pytest_cache
 .ruff_cache
-tests
-*.pyc
+.pytest_cache
+*.tsbuildinfo

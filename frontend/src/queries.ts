@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { apiBase, ApiError, supabase, checkApiBase } from "./lib";
 import { privateKey } from "./queryClient";
+import { localDevelopment } from "./localSession";
 
 export const healthOptions = queryOptions({
   queryKey: ["health"],
@@ -41,6 +42,7 @@ export function settingsOptions(userId: string) {
     queryKey: privateKey(userId, "settings"),
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {
+      if (localDevelopment) return null;
       if (!supabase) throw new ApiError("Supabase configuration is missing.");
       const { data, error } = await supabase
         .from("user_settings")
@@ -58,6 +60,7 @@ export function profileOptions(userId: string) {
     queryKey: privateKey(userId, "profile"),
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {
+      if (localDevelopment) return null;
       if (!supabase) throw new ApiError("Supabase configuration is missing.");
       const { data, error } = await supabase
         .from("profiles")

@@ -51,7 +51,7 @@ export function resolveApiBase(
   const retired = fallback && publicDeployment?.retiredApiBaseUrls?.includes(configured);
   // A known retired tunnel is deployment migration data, not general network
   // failover. All other explicit environment values continue taking precedence.
-  const clean = (retired ? fallback : configured || fallback).replace(/\/$/, "");
+  const clean = (retired ? fallback : configured || "/backend").replace(/\/$/, "");
   return development && isLoopback(hostname) && localProxyTarget(clean)
     ? "/backend"
     : clean;

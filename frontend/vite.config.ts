@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     fileURLToPath(new URL(".", import.meta.url)),
     "VITE_",
   );
-  const target = localProxyTarget(env.VITE_API_BASE_URL || "");
+  const target = localProxyTarget(env.VITE_API_BASE_URL?.startsWith("http") ? env.VITE_API_BASE_URL : "http://127.0.0.1:8000");
   return {
     plugins: [react(), tailwindcss()],
     server: {
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
                         error: {
                           code: "BACKEND_UNREACHABLE",
                           message:
-                            "The local backend is not responding. Start Docker Desktop and run start.bat. Run diagnose.bat if it still fails.",
+                            "The NestJS backend is not responding. Run npm run dev from the project folder and check backend/.env.",
                         },
                       }),
                     );

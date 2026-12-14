@@ -10,7 +10,8 @@ import { ServiceConnection } from "../components/ServiceStatus";
 import { Button } from "../components/ui/button";
 import { ProcessingMark } from "../components/ProcessingMark";
 import { useApp } from "../context";
-import { apiBase, bytes, duration, supabase } from "../lib";
+import { apiBase, bytes, duration, getApiSession } from "../lib";
+import { localDevelopment } from "../localSession";
 import { useAutoDownload, videoURL } from "../autoDownload";
 
 function Thumbnail({ analysisId }: { analysisId: string }) {
@@ -20,7 +21,7 @@ function Thumbnail({ analysisId }: { analysisId: string }) {
     let blobURL = "";
     const controller = new AbortController();
     (async () => {
-      const session = (await supabase?.auth.getSession())?.data.session;
+      const session = await getApiSession();
       if (!session) return;
       const response = await fetch(apiBase + "/api/analyze/" + analysisId + "/thumbnail", {
         headers: { Authorization: "Bearer " + session.access_token },
@@ -57,7 +58,7 @@ export default function Home({ serviceReady }: { serviceReady: boolean }) {
       <section className="download-panel panel">
         <div className="panel-top">
           <div><span className="icon-tile small"><Link2 size={19} /></span><strong>Start with a video link</strong></div>
-          <span className="badge subtle"><LockKeyhole size={12} />{session?.user.is_anonymous ? "Guest workspace" : session ? "Private workspace" : "No login required"}</span>
+          <span className="badge subtle"><LockKeyhole size={12} />{localDevelopment ? "Local guest workspace" : session?.user.is_anonymous ? "Guest workspace" : session ? "Private workspace" : "No login required"}</span>
         </div>
         <form onSubmit={(event) => { event.preventDefault(); void flow.run(); }}>
           <label className="sr-only" htmlFor="video-url">Video URL</label>

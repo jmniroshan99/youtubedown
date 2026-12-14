@@ -1,4 +1,4 @@
 @echo off
-cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-netlify-backend.ps1"
-if errorlevel 1 exit /b 1
+echo This version uses Netlify Functions and does not start a PC tunnel.
+echo Stop local development with Ctrl+C in its terminal.
+pause

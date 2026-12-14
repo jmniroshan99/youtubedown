@@ -1,0 +1,55 @@
+import { readFile } from 'node:fs/promises';
+import { lookup } from 'node:dns/promises';
+import { parseEnv } from 'node:util';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { Redis } = require('@upstash/redis');
+const env = { ...parseEnv(await readFile(new URL('../.env', import.meta.url), 'utf8').catch(() => '')), ...process.env };
+let failures = 0;
+function report(ok, message) { console.log(`${ok ? 'PASS' : 'FAIL'} ${message}`); if (!ok) failures++; }
+function configured(key) {
+  const value = env[key]?.trim();
+  return Boolean(value && !/replace-|your-project|your-database|your-supabase|your-upstash|SET_SERVER/i.test(value));
+}
+function publicHttps(value) {
+  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash; }
+  catch { return false; }
+}
+for (const key of ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) report(configured(key), `${key} configured`);
+report(configured('WORKER_SECRET') && env.WORKER_SECRET.length >= 32, 'WORKER_SECRET contains at least 32 characters');
+if (configured('SUPABASE_URL')) {
+  const validUrl = publicHttps(env.SUPABASE_URL);
+  report(validUrl, 'Supabase URL is an HTTPS origin');
+  if (validUrl && configured('SUPABASE_SECRET_KEY')) {
+    const base = env.SUPABASE_URL.replace(/\/$/, '');
+    let resolved = false;
+    try { await lookup(new URL(base).hostname); resolved = true; report(true, 'Supabase project hostname resolves'); }
+    catch { report(false, 'Supabase project hostname does not resolve; check the active project URL'); }
+    if (resolved) {
+      const headers = { apikey: env.SUPABASE_SECRET_KEY,
+        ...(env.SUPABASE_SECRET_KEY.startsWith('eyJ') ? { Authorization: 'Bearer ' + env.SUPABASE_SECRET_KEY } : {}) };
+      try {
+        const response = await fetch(base + '/rest/v1/video_providers?select=id&limit=1', { headers, signal: AbortSignal.timeout(10000) });
+        report(response.ok, `Provider table is accessible (HTTP ${response.status})`); await response.body?.cancel();
+      } catch { report(false, 'Provider table could not be reached securely'); }
+      try {
+        const response = await fetch(base + '/storage/v1/bucket/downloads', { headers, signal: AbortSignal.timeout(10000) });
+        const bucket = response.ok ? await response.json() : null;
+        report(response.ok && bucket?.public === false, 'The downloads Storage bucket exists and is private');
+        if (!response.ok) await response.body?.cancel();
+      } catch { report(false, 'Private Storage configuration could not be verified'); }
+    }
+  }
+}
+if (configured('UPSTASH_REDIS_REST_URL') && configured('UPSTASH_REDIS_REST_TOKEN')) {
+  const validUrl = publicHttps(env.UPSTASH_REDIS_REST_URL);
+  report(validUrl, 'Upstash REST URL is an HTTPS origin');
+  if (validUrl) {
+    try {
+      const redis = new Redis({ url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN, retry: false, signal: () => AbortSignal.timeout(10000) });
+      report(await redis.ping() === 'PONG', 'Upstash Redis responds to PING');
+    } catch { report(false, 'Upstash Redis is unreachable or rejected the REST credentials'); }
+  }
+}
+console.log(failures ? `${failures} deployment check(s) need attention. No secrets were printed.` : 'All server configuration checks passed.');
+process.exitCode = failures ? 1 : 0;

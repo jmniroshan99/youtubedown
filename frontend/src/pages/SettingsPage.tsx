@@ -10,6 +10,7 @@ import { errorMessage, supabase } from "../lib";
 import { Heading } from "../components/feedback";
 import { profileOptions, settingsOptions } from "../queries";
 import { privateRequestSignal } from "../requestScope";
+import { localDevelopment } from "../localSession";
 export default function SettingsPage() {
   const { session, theme, setTheme } = useApp();
   const [name, setName] = useState<string | null>(null);
@@ -116,9 +117,9 @@ export default function SettingsPage() {
         ) : (
           <Notice>
             {
-              "Your display preferences are saved on this device. Sign in to sync them."
+              localDevelopment ? "Your display preferences are saved on this device for local testing." : "Your display preferences are saved on this device. Sign in to sync them."
             }{" "}
-            <Link to="/login">{"Sign in"}</Link>
+            {!localDevelopment && <Link to="/login">{"Sign in"}</Link>}
           </Notice>
         )}
         {message && <Notice kind="success">{message}</Notice>}
