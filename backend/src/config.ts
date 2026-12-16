@@ -1,7 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+
+function mediaDirectory() {
+  if (process.env.MEDIA_BIN_DIR) return process.env.MEDIA_BIN_DIR;
+  // Netlify Git builds preserve the repository path, while a package built
+  // from the backend directory alone places bin directly at the task root.
+  const root = process.env.LAMBDA_TASK_ROOT || process.cwd();
+  const repositoryBin = resolve(root, 'backend/bin');
+  const backendBin = resolve(root, 'bin');
+  if (existsSync(resolve(repositoryBin, 'manifest.json'))) return repositoryBin;
+  if (existsSync(resolve(backendBin, 'manifest.json'))) return backendBin;
+  return root.endsWith('backend') ? backendBin : repositoryBin;
+}
 
 @Injectable()
 export class Config {
@@ -17,7 +29,7 @@ export class Config {
   readonly guestEnabled = this.localDevelopment || process.env.GUEST_ACCESS_ENABLED !== 'false';
   readonly origins = (this.localDevelopment ? 'http://localhost:5173,http://127.0.0.1:5173' : process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
     .split(',').map(value => value.trim()).filter(Boolean);
-  readonly binDir = process.env.MEDIA_BIN_DIR || resolve(process.cwd(), process.env.AWS_LAMBDA_FUNCTION_NAME || process.cwd().endsWith('backend') ? 'bin' : 'backend/bin');
+  readonly binDir = mediaDirectory();
   readonly maxBytes = this.integer('MAX_FILE_SIZE_MB', 100, 1, 100) * 1024 ** 2;
   readonly maxDuration = this.integer('MAX_VIDEO_DURATION_SECONDS', 1800, 1, 7200);
   readonly jobTimeout = this.integer('JOB_TIMEOUT_SECONDS', 720, 30, 720);

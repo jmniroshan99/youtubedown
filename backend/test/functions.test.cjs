@@ -1,5 +1,31 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+
+test('Netlify uses the media manifest in both Git and backend-only function packages', t => {
+  const { Config } = require('../dist/config');
+  const root = mkdtempSync(join(tmpdir(), 'netlify-media-'));
+  const env = process.env;
+  t.after(() => {
+    process.env = env;
+    rmSync(root, { recursive: true, force: true });
+  });
+  process.env = { ...env, AWS_LAMBDA_FUNCTION_NAME: 'api', LOCAL_DEVELOPMENT: 'false', MEDIA_BIN_DIR: '' };
+  for (const layout of ['repository', 'standalone']) {
+    process.env.LAMBDA_TASK_ROOT = join(root, layout);
+    const bin = join(process.env.LAMBDA_TASK_ROOT, layout === 'repository' ? 'backend/bin' : 'bin');
+    mkdirSync(bin, { recursive: true });
+    const siteUrl = `https://${layout}.example.org`;
+    writeFileSync(join(bin, 'manifest.json'), JSON.stringify({ siteUrl }));
+    const config = new Config();
+    assert.equal(config.binDir, bin);
+    assert.equal(config.siteUrl, siteUrl);
+  }
+  process.env.MEDIA_BIN_DIR = join(root, 'custom-bin');
+  assert.equal(new Config().binDir, process.env.MEDIA_BIN_DIR);
+});
 
 test('Netlify API adapter routes rewritten URLs and returns real health JSON', async () => {
   const { handler } = require('../netlify/functions/api');
