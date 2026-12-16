@@ -45,6 +45,8 @@ export class DatabaseService implements OnModuleDestroy {
   private databaseError(error: unknown, httpStatus?: number): never {
     if (error instanceof HttpException) throw error;
     const value = error as { code?: string; status?: number; message?: string } | null;
+    if (value?.code === 'PGRST202' || value?.code === '42883')
+      fail(503, 'QUEUE_SCHEMA_MISSING', 'The download queue is not installed yet.');
     if (['PGRST205', 'PGRST204', '42P01', '42703'].includes(value?.code || '') ||
       (value?.code === 'ERR_SQLITE_ERROR' && /no such (?:table|column)/i.test(value.message || '')))
       fail(503, 'DATABASE_SCHEMA_MISSING', 'The database schema is incomplete. Apply the application migrations.');
@@ -189,6 +191,10 @@ export class DatabaseService implements OnModuleDestroy {
     });
     if (!row) fail(404, 'NOT_FOUND', 'Provider not found.');
     return row;
+  }
+
+  async queue<T>(action: 'ping' | 'get' | 'set' | 'claim' | 'reserve' | 'update' | 'list' | 'rate' | 'forget' | 'sweep', args: object = {}) {
+    return this.query<T>(() => this.client.rpc('nest_queue', { p_action: action, p_args: args }));
   }
 
   async check(): Promise<void> {

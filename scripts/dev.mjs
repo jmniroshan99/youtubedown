@@ -11,9 +11,15 @@ const backend = join(root, 'backend');
 const saved = parseEnv(await readFile(join(backend, '.env'), 'utf8').catch(() => ''));
 const local = !process.argv.includes('--cloud') && (process.env.LOCAL_DEVELOPMENT ?? saved.LOCAL_DEVELOPMENT) !== 'false';
 const backendEnvironment = { ...process.env, LOCAL_DEVELOPMENT: String(local), NODE_ENV: 'development' };
+const directory = resolve(process.env.LOCAL_DATA_DIR || saved.LOCAL_DATA_DIR || join(backend, '.local-data'));
+await mkdir(directory, { recursive: true, mode: 0o700 });
+// Both local and cloud-backed development run media tools on this PC.
+const trustPath = join(directory, 'trusted-ca.pem');
+const certificates = [...new Set([...rootCertificates, ...getCACertificates('system')])];
+await writeFile(trustPath, certificates.join('\n') + '\n', { mode: 0o600 });
+backendEnvironment.SSL_CERT_FILE = process.env.SSL_CERT_FILE || saved.SSL_CERT_FILE || trustPath;
+backendEnvironment.NODE_EXTRA_CA_CERTS = process.env.NODE_EXTRA_CA_CERTS || saved.NODE_EXTRA_CA_CERTS || trustPath;
 if (local) {
-  const directory = resolve(process.env.LOCAL_DATA_DIR || saved.LOCAL_DATA_DIR || join(backend, '.local-data'));
-  await mkdir(directory, { recursive: true, mode: 0o700 });
   let secret = process.env.WORKER_SECRET || saved.WORKER_SECRET || '';
   if (secret.length < 32 || secret.startsWith('replace-')) {
     const secretPath = join(directory, 'worker-secret');
@@ -22,12 +28,6 @@ if (local) {
   }
   backendEnvironment.WORKER_SECRET = secret;
   backendEnvironment.LOCAL_DATA_DIR = directory;
-  // Match the operating system's trusted CAs without disabling TLS checks.
-  const trustPath = join(directory, 'trusted-ca.pem');
-  const certificates = [...new Set([...rootCertificates, ...getCACertificates('system')])];
-  await writeFile(trustPath, certificates.join('\n') + '\n', { mode: 0o600 });
-  backendEnvironment.SSL_CERT_FILE = trustPath;
-  backendEnvironment.NODE_EXTRA_CA_CERTS = trustPath;
   console.log('Local guest workspace: temporary jobs and files stay on this PC. Cloud account sign-in is disabled in this mode.');
 }
 const children = [];

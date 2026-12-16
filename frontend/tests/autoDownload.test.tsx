@@ -12,7 +12,7 @@ import { SessionError } from "../src/sessionErrors";
 const clients: ReturnType<typeof createQueryClient>[] = [];
 function setup() {
   const q = createQueryClient(); clients.push(q);
-  return renderHook(() => useAutoDownload(), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={q}>{children}</QueryClientProvider> });
+  return renderHook(() => useAutoDownload(true), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={q}>{children}</QueryClientProvider> });
 }
 const format: Format = { id: "v720", label: "720p MP4", kind: "video", ext: "mp4", height: 720, has_audio: true, size: 1024 };
 const analysis: Analysis = { analysis_id: "a1", status: "completed", title: "Fixture", platform: "Test", duration: 10, formats: [format, { id: "a-mp3", label: "MP3 · 192 kbps", kind: "audio", ext: "mp3", size: 512 }], download_limits: { max_bytes: 100_000, max_duration: 900 } };

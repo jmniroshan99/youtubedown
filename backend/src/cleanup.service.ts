@@ -11,7 +11,7 @@ export class Cleanup {
     if (this.config.localDevelopment) return this.supabase.localStorage.sweep();
     // One bounded page per invocation, independent of job JSON. Offsets wrap so
     // malformed/nonexpired objects cannot permanently hide expired objects.
-    const offset = Number(await this.store.redis.get('nest:cleanup-offset') || 0);
+    const offset = Number(await this.store.get<number>('nest:cleanup-offset').catch(() => null) || 0);
     const { data, error } = await this.supabase.client.storage.from(this.config.bucket).list('ephemeral', {
       limit: 100, offset, sortBy: { column: 'created_at', order: 'asc' },
     });
@@ -21,7 +21,10 @@ export class Cleanup {
       return expiry !== null && expiry <= Math.floor(Date.now() / 1000);
     });
     await this.supabase.remove(paths);
-    await this.store.redis.set('nest:cleanup-offset', data.length === 100 ? offset + 100 : 0, { ex: 86400 });
+    await Promise.all([
+      this.store.set('nest:cleanup-offset', data.length === 100 ? offset + 100 : 0, 86400),
+      this.store.sweep(),
+    ]);
     return { removed: paths.length };
   }
 }

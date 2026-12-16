@@ -1,6 +1,6 @@
 # youtubedown — NestJS + Netlify
 
-The frontend and NestJS backend deploy together on Netlify. The API runs as a serverless function; analysis and downloads run in an authenticated background function. Supabase supplies Auth, PostgreSQL and private file storage. NestJS owns application table access using its server key; the browser uses Supabase only for authentication. Upstash Redis holds expiring jobs, quotas, idempotency keys and worker claims.
+The frontend and NestJS backend deploy together on Netlify. The API runs as a serverless function; analysis and downloads run in an authenticated background function. Supabase supplies Auth, PostgreSQL and private file storage. NestJS owns application table access using its server key; the browser uses Supabase only for authentication. The default queue uses the same Supabase PostgreSQL project for expiring jobs, quotas, idempotency keys and worker claims. Upstash Redis is optional.
 
 Follow [START_HERE.md](START_HERE.md) for local setup or [Netlify deployment](docs/NETLIFY_GITHUB_DEPLOY.md) for hosting.
 
@@ -30,12 +30,11 @@ Use the root `netlify.toml`: base `backend`, publish `../frontend/dist`, functio
 | `VITE_API_BASE_URL` | Build: `/backend`, defaulted in Netlify config |
 | `SUPABASE_URL` | Functions: same project URL |
 | `SUPABASE_SECRET_KEY` | Functions: Supabase secret or service-role key |
-| `UPSTASH_REDIS_REST_URL` | Functions: hosted Redis REST endpoint |
-| `UPSTASH_REDIS_REST_TOKEN` | Functions: hosted Redis REST token |
+| `QUEUE_BACKEND` | Defaults to `supabase`. Set `redis` only to opt into Upstash with both REST credentials. |
 | `WORKER_SECRET` | Functions: random secret, at least 32 characters |
 | `ALLOWED_ORIGINS` | Functions: exact frontend origin(s), comma separated |
 
-Never prefix server secrets with `VITE_`. Enable anonymous sign-ins for guests. Keep the `downloads` bucket private. New Supabase projects need the initial schema followed by `20261216000100_nestjs_data_access.sql`. Existing projects must apply that additive migration without resetting data or reapplying the initial schema. Coordinate it with deployment of the matching frontend and backend; it removes direct browser access to application tables. See [migration instructions](docs/DATABASE_INTEGRATION.md#hosted-project-upgrade).
+Never prefix server secrets with `VITE_`. Enable anonymous sign-ins for guests. Keep the `downloads` bucket private. For a fresh project, apply all SQL files in `supabase/migrations` in order. Existing projects should add any missing NestJS migrations, including [the queue function](supabase/migrations/20261216000200_nestjs_queue.sql), without reapplying the initial schema. See [migration instructions](docs/DATABASE_INTEGRATION.md#hosted-project-upgrade).
 
 Netlify deploys `api`, `media-background` and `cleanup`. The API redirect precedes the SPA fallback. Cleanup runs every ten minutes on the published production deployment.
 
@@ -49,14 +48,14 @@ Source login requirements, DRM, regional restrictions and data-center IP blockin
 
 ## Layout and checks
 
-- `backend/src`: NestJS API, verified auth, SQLite/PostgreSQL database service, Redis jobs, media services and cleanup.
+- `backend/src`: NestJS API, verified auth, SQLite/PostgreSQL database service, queue adapters, media services and cleanup.
 - `backend/netlify/functions`: API adapter, signed worker and scheduled cleanup.
 - `backend/scripts/prepare-media.mjs`: platform-specific binaries and checksum verification.
 - `frontend`: existing React interface and same-origin API client.
-- `supabase/migrations`: initial schema, RLS, private storage and the additive server-only table-access migration.
+- `supabase/migrations`: initial schema, RLS, private storage and the server-only permissions and queue migrations.
 - `legacy`: archived Python/Celery/Docker implementation.
 
-The migration does not reset Supabase data. Keep the same active project to retain existing accounts. In-flight Python jobs are not migrated to the new Redis namespace. Older infrastructure guides describe the archived version unless explicitly updated for NestJS.
+The migration does not reset Supabase data. Keep the same active project to retain existing accounts. Switching queue backends starts a fresh queue. Finish active downloads before switching. Older infrastructure guides describe the archived version unless explicitly updated for NestJS.
 
 Run `npm run build`, `npm test`, and `npm run lint --prefix frontend`. See [verification](docs/NESTJS_VERIFICATION.md) for coverage and hosted checks still required.
 

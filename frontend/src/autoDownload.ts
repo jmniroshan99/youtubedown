@@ -79,7 +79,7 @@ function visible(signal: AbortSignal) {
 
 type Action = { url: string; controller: AbortController; key: string; analysisId?: string; job?: Job; retryKey?: string; format?: Format; preparing?: boolean; expired?: boolean };
 
-export function useAutoDownload() {
+export function useAutoDownload(serviceReady: boolean) {
   const { ensureSession } = useApp();
   const query = useQueryClient();
   const [url, setURL] = useState("");
@@ -101,6 +101,8 @@ export function useAutoDownload() {
   const mounted = useRef(true);
   const ensure = useRef(ensureSession);
   ensure.current = ensureSession;
+  const ready = useRef(serviceReady);
+  ready.current = serviceReady;
 
   useEffect(() => {
     mounted.current = true;
@@ -177,6 +179,7 @@ export function useAutoDownload() {
 
   const run = useCallback(async (value: string) => {
     clearTimeout(timer.current);
+    if (!ready.current) return;
     const normalized = videoURL(value);
     if (!normalized) { setError("Paste a complete HTTP or HTTPS video URL."); return; }
     if (current.current?.url === normalized && !current.current.controller.signal.aborted) return;
@@ -190,6 +193,12 @@ export function useAutoDownload() {
       if (configurationError) throw new Error(configurationError);
       await ensure.current();
       signal.throwIfAborted();
+      // A health check can finish while guest authentication is pending.
+      if (!ready.current) {
+        current.current = undefined;
+        setPhase("idle");
+        return;
+      }
       setPhase("analyzing");
       const begun = await api<{ analysis_id: string }>("/api/analyze", { method: "POST", signal, body: JSON.stringify({ url: normalized }) });
       signal.throwIfAborted();
@@ -230,8 +239,15 @@ export function useAutoDownload() {
     clearTimeout(timer.current);
     cancelPrevious(); current.current = undefined;
     setAnalysis(undefined); setAnalysisId(""); setJob(undefined); setError(""); setDiagnostic(""); setNote(""); setDownloadStarted(false); setPhase("idle");
-    if (videoURL(value)) timer.current = setTimeout(() => void run(value), 600);
-  }, [cancelPrevious, run]);
+  }, [cancelPrevious]);
+
+  // Keep a pasted link local until health is ready. Only a fresh, idle input
+  // resumes automatically, never a cancelled analysis or a download request.
+  useEffect(() => {
+    if (!serviceReady || phase !== "idle" || !videoURL(url)) return;
+    timer.current = setTimeout(() => void run(url), 600);
+    return () => clearTimeout(timer.current);
+  }, [phase, run, serviceReady, url]);
 
   const cancel = useCallback(async () => {
     clearTimeout(timer.current);
@@ -259,6 +275,7 @@ export function useAutoDownload() {
   }, []);
 
   const retry = useCallback(async () => {
+    if (!ready.current) return;
     const old = current.current;
     if (old?.preparing) return;
     if (old?.expired) { old.controller.abort(); current.current = undefined; await run(input.current); return; }
@@ -310,6 +327,7 @@ export function useAutoDownload() {
   }, [fail]);
 
   const prepareSelected = useCallback(async () => {
+    if (!ready.current) return;
     const old = current.current;
     const format = analysis && selectableFormats(analysis, kind).find((f) => f.id === selected);
     if (!old?.analysisId || !format || old.preparing || (old.job && active.has(old.job.status))) return;

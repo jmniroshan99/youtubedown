@@ -15,7 +15,11 @@ function publicHttps(value) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash; }
   catch { return false; }
 }
-for (const key of ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) report(configured(key), `${key} configured`);
+const queue = env.QUEUE_BACKEND?.trim().toLowerCase() || 'supabase';
+report(['supabase', 'redis'].includes(queue), 'QUEUE_BACKEND is supabase or redis');
+const required = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY'];
+if (queue === 'redis') required.push('UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN');
+for (const key of required) report(configured(key), `${key} configured`);
 report(configured('WORKER_SECRET') && env.WORKER_SECRET.length >= 32, 'WORKER_SECRET contains at least 32 characters');
 if (configured('SUPABASE_URL')) {
   const validUrl = publicHttps(env.SUPABASE_URL);
@@ -41,6 +45,19 @@ if (configured('SUPABASE_URL')) {
         } catch { return [false, `${table} could not be reached securely`]; }
       }));
       for (const [ok, message] of checks) report(ok, message);
+      if (queue === 'supabase') {
+        try {
+          const response = await fetch(base + '/rest/v1/rpc/nest_queue', {
+            method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_action: 'ping', p_args: {} }), signal: AbortSignal.timeout(10000),
+          });
+          const result = await response.json().catch(() => null);
+          const missing = result?.code === 'PGRST202' || result?.code === '42883';
+          report(response.ok && result === true, missing
+            ? 'Supabase queue is missing. Apply supabase/migrations/20261216000200_nestjs_queue.sql'
+            : `Supabase queue is accessible to NestJS (HTTP ${response.status})`);
+        } catch { report(false, 'The Supabase queue could not be reached securely'); }
+      }
       try {
         const response = await fetch(base + '/storage/v1/bucket/downloads', { headers, signal: AbortSignal.timeout(10000) });
         const bucket = response.ok ? await response.json() : null;
@@ -50,7 +67,7 @@ if (configured('SUPABASE_URL')) {
     }
   }
 }
-if (configured('UPSTASH_REDIS_REST_URL') && configured('UPSTASH_REDIS_REST_TOKEN')) {
+if (queue === 'redis' && configured('UPSTASH_REDIS_REST_URL') && configured('UPSTASH_REDIS_REST_TOKEN')) {
   const validUrl = publicHttps(env.UPSTASH_REDIS_REST_URL);
   report(validUrl, 'Upstash REST URL is an HTTPS origin');
   if (validUrl) {

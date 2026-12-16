@@ -11,7 +11,8 @@ try {
   if (health.status !== 'ready' || !response.ok) {
     if (!provided || provided === '--local') {
       const env = parseEnv(await readFile(new URL('../backend/.env', import.meta.url), 'utf8').catch(() => ''));
-      const required = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'WORKER_SECRET'];
+      const required = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'WORKER_SECRET'];
+      if (env.QUEUE_BACKEND?.trim().toLowerCase() === 'redis') required.push('UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN');
       const missing = required.filter(key => !env[key]);
       if (missing.length) console.log('Missing server variables:', missing.join(', '));
     }

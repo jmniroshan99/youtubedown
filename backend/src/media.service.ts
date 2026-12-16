@@ -26,7 +26,7 @@ export class Media {
   async execute(task: Task) {
     // Duplicate background delivery must never create two subprocesses for one task.
     const lock = `nest:task:${task.kind}:${task.id}`;
-    if (!await this.store.redis.set(lock, 'running', { nx: true, ex: 900 })) return;
+    if (!await this.store.claim(lock, 900)) return;
     try {
       if (!await this.available()) throw new Error('MEDIA_NOT_INSTALLED');
       if (task.kind === 'analyze') await this.analyze(task);
@@ -45,7 +45,9 @@ export class Media {
     // Keep the claim until expiry: completed or failed deliveries are idempotent.
   }
   private baseArgs(proxy: string) {
-    const trust = this.config.localDevelopment && process.env.SSL_CERT_FILE ? ['--compat-options', 'no-certifi'] : [];
+    // Use an explicitly provided CA bundle in either development mode. TLS
+    // verification remains enabled, including for cloud-backed local workers.
+    const trust = process.env.SSL_CERT_FILE ? ['--compat-options', 'no-certifi'] : [];
     return ['--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-playlist', '--no-warnings', '--no-progress', ...trust,
       '--proxy', proxy, '--socket-timeout', '15', '--retries', '2', '--fragment-retries', '2', '--extractor-retries', '1',
       '--concurrent-fragments', '2', '--ffmpeg-location', this.config.binDir, '--no-check-formats', '--js-runtimes', `node:${process.execPath}`,
@@ -128,7 +130,7 @@ export class Media {
       if (!await this.store.update(job.id, { status: 'uploading', progress: 95 })) return;
       const now = Math.floor(Date.now() / 1000), expires = now + this.config.retention;
       // Hard expiry includes every possible signed URL and transfer grace. Cleanup
-      // can recover these objects even when the job or all Redis state disappears.
+      // can recover these objects even when all queue state disappears.
       const hardExpiry = expires + this.config.signedTtl + this.config.transferGrace + 60;
       path = `ephemeral/${job.user_id}__${job.id}__${hardExpiry}.${spec.ext}`;
       const mime: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', opus: 'audio/ogg', ogg: 'audio/ogg' };

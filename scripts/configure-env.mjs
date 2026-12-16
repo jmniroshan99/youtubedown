@@ -19,7 +19,7 @@ if (Number(env.MAX_FILE_SIZE_MB) > 100) set('MAX_FILE_SIZE_MB', '100');
 if (Number(env.JOB_TIMEOUT_SECONDS) > 720) set('JOB_TIMEOUT_SECONDS', '720');
 if (Number(env.MAX_VIDEO_DURATION_SECONDS) > 7200) set('MAX_VIDEO_DURATION_SECONDS', '1800');
 if (!env.WORKER_SECRET || env.WORKER_SECRET.startsWith('replace-')) set('WORKER_SECRET', randomBytes(32).toString('hex'));
-for (const key of ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) if (!(key in env)) set(key, '');
+if (!env.QUEUE_BACKEND) set('QUEUE_BACKEND', 'supabase');
 if (result !== original) {
   const backup = path + '.pre-nestjs';
   if (!await exists(backup)) await writeFile(backup, original);

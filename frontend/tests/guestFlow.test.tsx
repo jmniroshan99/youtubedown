@@ -31,7 +31,8 @@ vi.mock("@supabase/supabase-js", () => ({
     },
   }),
 }));
-vi.mock("../src/queries", () => ({
+vi.mock("../src/queries", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/queries")>(),
   settingsOptions: (id: string) => ({
     queryKey: ["private", id, "settings"],
     queryFn: async () => null,
@@ -44,6 +45,7 @@ vi.hoisted(() => {
 });
 import { AppProvider, useApp } from "../src/context";
 import { createQueryClient, privateKey } from "../src/queryClient";
+import { useServiceReady } from "../src/queries";
 import Home from "../src/pages/Home";
 const session = {
   user: { id: "guest-a", is_anonymous: true },
@@ -102,6 +104,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+function HealthAwareHome() {
+  return <Home serviceReady={useServiceReady()} />;
+}
+
+it("keeps a pasted link while offline, then checks only the latest link after Check connection succeeds", async () => {
+  const query = createQueryClient();
+  const health = (status: string) => new Response(JSON.stringify({ status }), {
+    status: status === "ready" ? 200 : 503, headers: { "Content-Type": "application/json" },
+  });
+  let finishCheck!: (response: Response) => void;
+  vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { finishCheck = resolve; }));
+  render(
+    <QueryClientProvider client={query}>
+      <AppProvider>
+        <MemoryRouter>
+          <HealthAwareHome />
+        </MemoryRouter>
+      </AppProvider>
+    </QueryClientProvider>,
+  );
+  const input = screen.getByLabelText("Video URL");
+  fireEvent.paste(input, { clipboardData: { getData: () => "https://example.com/first" } });
+  expect(screen.getByRole("button", { name: "Analyze link" })).toHaveProperty("disabled", true);
+  expect(screen.getByText("Checking service")).toBeTruthy();
+  await act(async () => finishCheck(health("redis_unavailable")));
+  await screen.findByText("Download service unavailable");
+  const latest = "https://youtu.be/Wu27X7KkJ_4?si=sample";
+  fireEvent.paste(input, { clipboardData: { getData: () => latest } });
+  fireEvent.submit(input.closest("form")!);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(state.signIn).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(input).toHaveProperty("value", latest);
+  vi.mocked(fetch).mockResolvedValueOnce(health("ready"));
+  fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
+  await screen.findByText("Permitted fixture", {}, { timeout: 2500 });
+  expect(screen.queryByText("Download service unavailable")).toBeNull();
+  expect(state.signIn).toHaveBeenCalledOnce();
+  const starts = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/api/analyze"));
+  expect(starts).toHaveLength(1);
+  expect(JSON.parse(String(starts[0][1]?.body))).toEqual({ url: latest });
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/downloads"))).toBe(false);
+  query.clear();
+});
+
 it("paste checks formats with one guest, waits for Video/Audio selection, then explicitly downloads", async () => {
   const query = createQueryClient();
   render(

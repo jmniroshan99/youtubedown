@@ -40,7 +40,7 @@ function Thumbnail({ analysisId }: { analysisId: string }) {
 
 export default function Home({ serviceReady }: { serviceReady: boolean }) {
   const { session, loading } = useApp();
-  const flow = useAutoDownload();
+  const flow = useAutoDownload(serviceReady && !loading);
   const [message, setMessage] = useState("");
   const choice = flow.analysis?.formats.find((f) => f.id === flow.selected);
   const analysisPending = ["starting", "analyzing"].includes(flow.phase);
@@ -74,17 +74,19 @@ export default function Home({ serviceReady }: { serviceReady: boolean }) {
             <Button type="button" variant="ghost" size="small" onClick={paste}><Clipboard size={16} />Paste</Button>
           </div>
           <div className="form-bottom">
-            <span><ShieldCheck size={15} />Pasting checks formats only. You choose what to download.</span>
+            <span><ShieldCheck size={15} />{!serviceReady && flow.phase === "idle" && videoURL(flow.url)
+              ? "Formats will be checked when the service is online."
+              : "Pasting checks formats only. You choose what to download."}</span>
             {flow.processing ? (
               <Button type="button" variant="secondary" onClick={() => void flow.cancel()}><X size={17} />Cancel</Button>
             ) : (
-              <Button disabled={loading || !videoURL(flow.url) || !!flow.analysis}><Link2 size={17} />Analyze link<ArrowRight size={17} /></Button>
+              <Button disabled={!serviceReady || loading || !videoURL(flow.url) || !!flow.analysis}><Link2 size={17} />Analyze link<ArrowRight size={17} /></Button>
             )}
           </div>
         </form>
         {message && <Notice>{message}</Notice>}
         {flow.error && <Notice kind="error">{flow.error}{flow.diagnostic && <p className="small-text">{flow.diagnostic}</p>}</Notice>}
-        {["failed", "cancelled", "expired"].includes(flow.phase) && (
+        {serviceReady && ["failed", "cancelled", "expired"].includes(flow.phase) && (
           <Button variant="secondary" size="small" onClick={() => void flow.retry()}><RefreshCw size={16} />Retry</Button>
         )}
         {!serviceReady && <ServiceConnection />}
@@ -118,7 +120,7 @@ export default function Home({ serviceReady }: { serviceReady: boolean }) {
             </select>
             <div className="result-actions">
               <p className="muted format-help">{choice?.merging ? "Video and audio will be merged without upscaling." : choice?.kind === "audio" ? "Audio only. The video will not be included." : choice?.has_audio === false ? "This source format contains video without audio." : "Original source quality, without upscaling."} {choice?.kind === "video" && choice.ext !== "mp4" ? `This download keeps the ${choice.ext.toUpperCase()} container; a compatible player may be needed. ` : ""}Size: {choice?.size ? bytes(choice.size) : choice?.estimated_size ? "About " + bytes(choice.estimated_size) : "Unknown until processed"}</p>
-              <Button disabled={!choice || flow.processing || flow.saving} onClick={() => void flow.prepareSelected()}><Download size={17} />{flow.reusePrepared ? "Save prepared file" : flow.kind === "audio" ? "Download audio" : "Download video"}</Button>
+              <Button disabled={!serviceReady || !choice || flow.processing || flow.saving} onClick={() => void flow.prepareSelected()}><Download size={17} />{flow.reusePrepared ? "Save prepared file" : flow.kind === "audio" ? "Download audio" : "Download video"}</Button>
             </div>
           </div>
           {(flow.job || flow.phase === "creating") && (

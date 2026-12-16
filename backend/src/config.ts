@@ -9,6 +9,7 @@ export class Config {
   readonly supabaseKey = process.env.SUPABASE_SECRET_KEY || '';
   readonly redisUrl = process.env.UPSTASH_REDIS_REST_URL || '';
   readonly redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+  readonly queueBackend = process.env.QUEUE_BACKEND?.trim().toLowerCase() || 'supabase';
   readonly local = !process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.NETLIFY !== 'true';
   readonly localDevelopment = process.env.LOCAL_DEVELOPMENT === 'true';
   readonly workerSecret = process.env.WORKER_SECRET || (this.localDevelopment ? randomBytes(32).toString('hex') : '');
@@ -49,7 +50,8 @@ export class Config {
 
   get configured() {
     if (this.localDevelopment) return this.workerSecret.length >= 32 && !this.workerSecret.startsWith('replace-');
-    return Boolean(this.supabaseUrl && this.supabaseKey && this.redisUrl && this.redisToken && this.workerSecret.length >= 32 && !this.workerSecret.startsWith('replace-') && (this.local || this.siteUrl));
+    const queue = this.queueBackend === 'supabase' || (this.queueBackend === 'redis' && this.redisUrl && this.redisToken);
+    return Boolean(this.supabaseUrl && this.supabaseKey && queue && this.workerSecret.length >= 32 && !this.workerSecret.startsWith('replace-') && (this.local || this.siteUrl));
   }
 
   get authenticationConfigured() {

@@ -3,11 +3,18 @@ export function serviceMessage(status: string, local: boolean) {
     checking: "Checking the download service…",
     ready: "The download service is ready.",
     not_configured: local
-      ? "Backend setup is incomplete. Run npm run preflight to check Supabase, Redis and the worker secret, then run start.bat. Keep server credentials out of VITE variables."
+      ? "Backend setup is incomplete. Run npm run preflight to check the database, queue and worker secret."
       : "The download service has not been configured. Please contact the site owner.",
     gateway_unavailable: "The frontend cannot reach the NestJS API. Check the backend configuration.",
-    redis_unavailable:
-      "The download queue is offline. The server needs its Redis service running.",
+    redis_unavailable: local
+      ? "The download queue is offline. Check the server's Redis connection."
+      : "The download queue is temporarily offline. Check the connection again in a moment.",
+    queue_schema_missing: local
+      ? "The Supabase queue is missing. Apply the NestJS queue migration in supabase/migrations."
+      : "The download queue has not been set up yet. Please contact the site owner.",
+    queue_unavailable: local
+      ? "The download queue is offline. Run npm run preflight to check the Supabase queue."
+      : "The download queue is temporarily offline. Check the connection again in a moment.",
     database_unavailable:
       "The server cannot reach its database. Check the Supabase project and the backend egress connection.",
     database_auth_failed:

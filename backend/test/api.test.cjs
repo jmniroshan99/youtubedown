@@ -123,7 +123,7 @@ describe('NestJS HTTP contract', () => {
     const removed = []; const writes = [];
     const old = `ephemeral/${owner}__${jobId}__1000000000.mp4`;
     const cleanup = new Cleanup(config,
-      { redis: { get: async () => '0', set: async (...args) => writes.push(args) } },
+      { get: async () => 0, set: async (...args) => writes.push(args), sweep: async () => {} },
       { client: { storage: { from: () => ({ list: async () => ({ data: [
         { name: old.replace('ephemeral/', '') }, { name: `${owner}__${jobId}__9900000000.mp4` }, ...Array.from({ length: 98 }, (_, i) => ({ name: 'unrecognized-' + i })),
       ], error: null }) }) } }, remove: async paths => removed.push(...paths) });

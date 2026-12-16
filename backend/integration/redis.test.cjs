@@ -2,7 +2,7 @@ const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { Store } = require('../dist/store.service');
+const { RedisStore } = require('../dist/redis-store');
 const { Config } = require('../dist/config');
 const { randomUUID } = require('node:crypto');
 const execute = promisify(execFile);
@@ -18,7 +18,7 @@ const redis = {
   set: (key, value, options = {}) => command('SET', key, value, ...(options.ex ? ['EX', options.ex] : [])),
   del: key => command('DEL', key), zrem: (key, member) => command('ZREM', key, member),
 };
-const store = new Store(new Config());
+const store = new RedisStore(new Config());
 Object.defineProperty(store, 'redis', { value: redis });
 const source = { url: 'https://example.org/video', title: 'Title', platform: 'Example' };
 const format = { id: 'video-0', kind: 'video', ext: 'mp4', label: 'MP4', _selector: '18' };

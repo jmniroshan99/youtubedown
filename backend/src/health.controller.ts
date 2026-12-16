@@ -25,7 +25,12 @@ export class HealthController {
       catch { return send('media_not_installed'); }
       return response.status(200).json({ status: 'ready', local_development: true, guest_access_enabled: true });
     }
-    try { await this.store.redis.ping(); } catch { return send('redis_unavailable'); }
+    try { await this.store.check(); } catch (error) {
+      if (this.config.queueBackend === 'redis') return send('redis_unavailable');
+      const code = (error as { getResponse?: () => { error?: { code?: string } } })?.getResponse?.()?.error?.code;
+      if (code === 'DATABASE_ACCESS_DENIED') return send('database_auth_failed');
+      return send(code === 'QUEUE_SCHEMA_MISSING' || code === 'DATABASE_SCHEMA_MISSING' ? 'queue_schema_missing' : 'queue_unavailable');
+    }
     try { await this.database.check(); } catch (error) { return send(databaseStatus(error)); }
     try { await access(join(this.config.binDir, 'manifest.json')); } catch { return send('media_not_installed'); }
     return send('ready');
