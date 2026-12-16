@@ -11,8 +11,11 @@ import { Cleanup } from './cleanup.service';
 import { LocalStore } from './local-store';
 import { LocalAuth } from './local-auth';
 import { LocalController } from './local.controller';
+import { ConfigurationModule } from './configuration.module';
+import { DatabaseModule } from './database.module';
+import { AccountController } from './account.controller';
 
-@Module({ controllers: [ApiController, HealthController, LocalController], providers: [Config,
+@Module({ imports: [ConfigurationModule, DatabaseModule], controllers: [ApiController, HealthController, LocalController, AccountController], providers: [
   { provide: Store, useFactory: (config: Config) => config.localDevelopment ? new LocalStore(config) : new Store(config), inject: [Config] },
   SupabaseService, AuthGuard, Dispatch, Media, Cleanup, LocalAuth] })
 export class AppModule {}

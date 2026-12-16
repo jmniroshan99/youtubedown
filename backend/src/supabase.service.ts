@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
@@ -6,20 +6,18 @@ import { Config } from './config';
 import { fail } from './errors';
 import { Provider, User } from './types';
 import { LocalStorage } from './local-storage';
-
-const LOCAL_PROVIDERS: Provider[] = [
-  ['YouTube', ['youtube.com', 'youtu.be']], ['Vimeo', ['vimeo.com']],
-  ['TikTok', ['tiktok.com']], ['Instagram', ['instagram.com']],
-  ['Facebook', ['facebook.com', 'fb.watch']], ['X', ['x.com', 'twitter.com']],
-  ['Dailymotion', ['dailymotion.com', 'dai.ly']], ['Reddit', ['reddit.com', 'redd.it']],
-].map(([name, domains], index) => ({ id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-  name: name as string, domains: domains as string[], enabled: true, adapter_key: 'yt_dlp', support_status: 'untested', last_checked_at: null }));
+import { DatabaseService } from './database.service';
 
 @Injectable()
-export class SupabaseService {
+export class SupabaseService implements OnModuleDestroy {
   private instance?: SupabaseClient;
   private localInstance?: LocalStorage;
-  constructor(private readonly config: Config) {}
+  private readonly database: DatabaseService;
+  private readonly ownsDatabase: boolean;
+  constructor(private readonly config: Config, @Optional() database?: DatabaseService) {
+    this.database = database || new DatabaseService(config);
+    this.ownsDatabase = !database;
+  }
   get localStorage() {
     if (!this.config.localDevelopment) fail(404, 'NOT_FOUND', 'Local storage is unavailable.');
     return this.localInstance ??= new LocalStorage({ root: join(this.config.localDataDir, 'storage'),
@@ -43,18 +41,10 @@ export class SupabaseService {
     return { id: data.user.id, is_anonymous: data.user.is_anonymous, app_metadata: { role: data.user.app_metadata?.role } };
   }
   async providers(): Promise<Provider[]> {
-    if (this.config.localDevelopment) return LOCAL_PROVIDERS.map(provider => ({ ...provider, domains: [...provider.domains] }));
-    const { data, error } = await this.client.from('video_providers').select('*').order('name');
-    if (error) throw error;
-    return data;
+    return this.database.providers();
   }
   async saveProvider(body: object, id?: string) {
-    if (this.config.localDevelopment) fail(403, 'LOCAL_GUEST_ONLY', 'Provider settings cannot be changed in the local guest workspace.');
-    const query = id ? this.client.from('video_providers').update(body).eq('id', id) : this.client.from('video_providers').insert(body);
-    const { data, error } = await query.select().maybeSingle();
-    if (error) throw error;
-    if (!data) fail(404, 'NOT_FOUND', 'Provider not found.');
-    return data;
+    return this.database.saveProvider(body, id);
   }
   async upload(path: string, file: string, size: number, mime: string, signal: AbortSignal) {
     if (this.config.localDevelopment) return this.localStorage.upload(path, file, size, mime, signal);
@@ -78,5 +68,9 @@ export class SupabaseService {
     if (this.config.localDevelopment) return this.localStorage.remove(paths);
     const { error } = await this.client.storage.from(this.config.bucket).remove(paths);
     if (error) throw error;
+  }
+
+  onModuleDestroy() {
+    if (this.ownsDatabase) this.database.onModuleDestroy();
   }
 }

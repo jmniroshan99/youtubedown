@@ -1,6 +1,6 @@
 # youtubedown — NestJS + Netlify
 
-The frontend and NestJS backend deploy together on Netlify. The API runs as a serverless function; analysis and downloads run in an authenticated background function. Supabase supplies verified identities, provider settings and private files. Upstash Redis holds expiring jobs, quotas, idempotency keys and worker claims.
+The frontend and NestJS backend deploy together on Netlify. The API runs as a serverless function; analysis and downloads run in an authenticated background function. Supabase supplies Auth, PostgreSQL and private file storage. NestJS owns application table access using its server key; the browser uses Supabase only for authentication. Upstash Redis holds expiring jobs, quotas, idempotency keys and worker claims.
 
 Follow [START_HERE.md](START_HERE.md) for local setup or [Netlify deployment](docs/NETLIFY_GITHUB_DEPLOY.md) for hosting.
 
@@ -11,7 +11,9 @@ Use Node.js 24. Docker and a separate Python installation are no longer required
 1. Run `npm run setup` to install locked dependencies and prepare yt-dlp, FFmpeg and FFprobe.
 2. Run `npm run dev` in the repository's terminal. Open `http://127.0.0.1:5173`. The frontend proxies `/backend` to NestJS on port 8000.
 
-The default development command opens a local guest workspace. It uses signed guest sessions, temporary process memory for jobs, and actual prepared files in `backend/.local-data/storage`. Supabase and Upstash credentials are unnecessary for this mode. Jobs reset when the backend restarts; files keep their bounded expiry. The page labels local testing, and account sign-in is disabled. The server binds to loopback and refuses local-development mode in production or Netlify.
+The default development command opens a local guest workspace. NestJS stores profiles, preferences and the provider registry in `backend/.local-data/database.sqlite`, so they survive backend restarts. Signed guest sessions identify each workspace. Jobs use temporary process memory, and actual prepared files live in `backend/.local-data/storage`. Supabase and Upstash credentials are unnecessary for this mode. Jobs reset when the backend restarts; files keep their bounded expiry. The page labels local testing, and account sign-in is disabled. The server binds to loopback and refuses local-development mode in production or Netlify.
+
+Profile and preference reads/writes use the same `GET`/`PATCH /api/me/profile` and `/api/me/settings` routes locally and when hosted. NestJS verifies the session, derives the owner and validates editable fields. See [database integration](docs/DATABASE_INTEGRATION.md) for persistence, API contracts and upgrade steps. This does not add permanent download history.
 
 To test the cloud services locally, configure `backend/.env` and `frontend/.env.local`, run `npm run preflight`, then `npm run dev:cloud`. Preserve existing Supabase values when upgrading. `preflight` checks hosted service configuration; it does not block the local guest workspace.
 
@@ -33,7 +35,7 @@ Use the root `netlify.toml`: base `backend`, publish `../frontend/dist`, functio
 | `WORKER_SECRET` | Functions: random secret, at least 32 characters |
 | `ALLOWED_ORIGINS` | Functions: exact frontend origin(s), comma separated |
 
-Never prefix server secrets with `VITE_`. Enable anonymous sign-ins for guests. Keep the `downloads` bucket private. Apply the existing SQL migration only to a new Supabase project; existing installations need no reset.
+Never prefix server secrets with `VITE_`. Enable anonymous sign-ins for guests. Keep the `downloads` bucket private. New Supabase projects need the initial schema followed by `20261216000100_nestjs_data_access.sql`. Existing projects must apply that additive migration without resetting data or reapplying the initial schema. Coordinate it with deployment of the matching frontend and backend; it removes direct browser access to application tables. See [migration instructions](docs/DATABASE_INTEGRATION.md#hosted-project-upgrade).
 
 Netlify deploys `api`, `media-background` and `cleanup`. The API redirect precedes the SPA fallback. Cleanup runs every ten minutes on the published production deployment.
 
@@ -47,11 +49,11 @@ Source login requirements, DRM, regional restrictions and data-center IP blockin
 
 ## Layout and checks
 
-- `backend/src`: NestJS API, verified auth, Redis jobs, media services and cleanup.
+- `backend/src`: NestJS API, verified auth, SQLite/PostgreSQL database service, Redis jobs, media services and cleanup.
 - `backend/netlify/functions`: API adapter, signed worker and scheduled cleanup.
 - `backend/scripts/prepare-media.mjs`: platform-specific binaries and checksum verification.
 - `frontend`: existing React interface and same-origin API client.
-- `supabase/migrations`: existing schema, RLS and private storage.
+- `supabase/migrations`: initial schema, RLS, private storage and the additive server-only table-access migration.
 - `legacy`: archived Python/Celery/Docker implementation.
 
 The migration does not reset Supabase data. Keep the same active project to retain existing accounts. In-flight Python jobs are not migrated to the new Redis namespace. Older infrastructure guides describe the archived version unless explicitly updated for NestJS.

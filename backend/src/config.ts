@@ -51,4 +51,9 @@ export class Config {
     if (this.localDevelopment) return this.workerSecret.length >= 32 && !this.workerSecret.startsWith('replace-');
     return Boolean(this.supabaseUrl && this.supabaseKey && this.redisUrl && this.redisToken && this.workerSecret.length >= 32 && !this.workerSecret.startsWith('replace-') && (this.local || this.siteUrl));
   }
+
+  get authenticationConfigured() {
+    if (this.localDevelopment) return this.configured;
+    return Boolean(this.supabaseUrl && this.supabaseKey);
+  }
 }

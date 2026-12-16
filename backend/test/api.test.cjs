@@ -20,6 +20,7 @@ describe('NestJS HTTP contract', () => {
   before(async () => {
     app = await createApp(); config = app.get(Config);
     Object.defineProperty(config, 'configured', { value: true, configurable: true });
+    Object.defineProperty(config, 'authenticationConfigured', { value: true, configurable: true });
     store = app.get(Store); supabase = app.get(SupabaseService); dispatch = app.get(Dispatch);
     store.get = async key => data.get(key) || null;
     store.set = async (key, value) => { data.set(key, value); };
@@ -111,10 +112,12 @@ describe('NestJS HTTP contract', () => {
   test('unknown routes and missing configuration return structured JSON errors', async () => {
     assert.equal((await request('/api/unknown')).response.status, 404);
     Object.defineProperty(config, 'configured', { value: false, configurable: true });
+    Object.defineProperty(config, 'authenticationConfigured', { value: false, configurable: true });
     const health = await request('/health');
     assert.equal(health.response.status, 503); assert.equal(health.body.status, 'not_configured');
     assert.equal((await request('/api/providers')).body.error.code, 'NOT_CONFIGURED');
     Object.defineProperty(config, 'configured', { value: true, configurable: true });
+    Object.defineProperty(config, 'authenticationConfigured', { value: true, configurable: true });
   });
   test('cleanup deletes only hard-expired objects and advances over a full page', async () => {
     const removed = []; const writes = [];

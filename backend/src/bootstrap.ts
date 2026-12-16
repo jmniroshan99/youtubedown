@@ -13,7 +13,7 @@ export async function createApp() {
     response.setHeader('X-Content-Type-Options', 'nosniff'); next();
   });
   const config = app.get(Config);
-  app.enableCors({ origin: config.origins, methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'] });
+  app.enableCors({ origin: config.origins, methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'] });
   app.use(json({ limit: '16kb' }));
   app.useGlobalFilters(new ApiErrors());
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));

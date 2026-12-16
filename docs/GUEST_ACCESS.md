@@ -1,13 +1,13 @@
 # Guest access setup and operation
 
-youtubedown implements guest analysis and downloads without an email/password form. Guests still have a verified, private Supabase identity. This document replaces the earlier implementation prompt.
+youtubedown implements guest analysis and downloads without an email/password form. Hosted guests have a verified, private Supabase identity. The default `npm run dev` instead uses signed local guest sessions and persistent SQLite profiles/preferences; it needs no Supabase or Upstash credentials. Follow [START_HERE](../START_HERE.md) for the current local workflow and [database integration](DATABASE_INTEGRATION.md) for the application-table boundary. Older container-specific operating notes below describe the archived backend.
 
 ## Enable the service
 
 1. In your Supabase project, open Authentication and the sign-in/provider settings. Enable **Anonymous Sign-Ins**. Keep Email enabled for optional permanent accounts. Do not make tables or the downloads bucket public.
-2. Keep the original schema and owner RLS policies. No new database migration is needed for this release. Existing accounts and records are preserved.
-3. Merge new settings from `backend/.env.example`, then rebuild API/worker/scheduler containers. `GUEST_ACCESS_ENABLED=true` is the default. All API instances must use the same Redis database and server policy.
-4. Confirm the backend `/health` includes `status: ready`. Configure the real backend URL in `VITE_API_BASE_URL`. A deployed Netlify site cannot use localhost as its backend.
+2. Keep existing accounts, records and RLS policies. Apply `20261216000100_nestjs_data_access.sql` to existing and new projects with the matching frontend/backend release. Only new projects need the initial schema first; never reset an existing project or rerun its initial migration. NestJS now owns application table access using its server key.
+3. Merge current settings from `backend/.env.example`, then deploy the frontend and NestJS functions together using the [Netlify guide](NETLIFY_GITHUB_DEPLOY.md). `GUEST_ACCESS_ENABLED=true` is the default. All API instances must use the same Upstash Redis database and server policy.
+4. Confirm `/backend/health` includes `status: ready`. Use `VITE_API_BASE_URL=/backend` for the same-origin Netlify API. A deployed site cannot use localhost as its backend.
 5. Configure bot protection before public production use, as below. Rebuild/redeploy the frontend after any `VITE_*` change.
 
 ## Cloudflare Turnstile with Supabase

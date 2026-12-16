@@ -1,4 +1,5 @@
-// Schema contract for the browser Data API. Server-only job mutations use FastAPI.
+// Supabase client type compatibility for authentication. Application table access
+// is performed by NestJS; frontend profile/preferences contracts live in queries.ts.
 export type Json =
   | string
   | number

@@ -141,7 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
   useEffect(() => {
-    if (localDevelopment || !userId || !supabase) return;
+    if (!userId) return;
     let alive = true;
     void query
       .fetchQuery(settingsOptions(userId))

@@ -11,7 +11,7 @@ export type UserRequest = Request & { user: User };
 export class AuthGuard implements CanActivate {
   constructor(private readonly config: Config, private readonly supabase: SupabaseService, private readonly localAuth: LocalAuth) {}
   async canActivate(context: ExecutionContext) {
-    if (!this.config.configured) fail(503, 'NOT_CONFIGURED', 'The download service has not been configured yet.');
+    if (!this.config.authenticationConfigured) fail(503, 'NOT_CONFIGURED', 'The sign-in service has not been configured yet.');
     const request = context.switchToHttp().getRequest<UserRequest>();
     const match = /^Bearer ([^\s]+)$/i.exec(request.headers.authorization || '');
     if (!match) fail(401, 'SIGN_IN_REQUIRED', 'Start a guest session or sign in to continue.');

@@ -68,6 +68,7 @@ test('local cleanup removes only opaque hard-expired media and refuses duplicate
 
 test('local Supabase adapter never opens cloud services and labels providers untested', async () => fixture(async (_storage, root) => {
   const service = new SupabaseService({ localDevelopment: true, localDataDir: root, workerSecret: key, signedTtl: 300, maxBytes: 1024 });
+  try {
   assert.throws(() => service.client, error => error.getStatus() === 503);
   const providers = await service.providers();
   assert.ok(providers.length > 0);
@@ -77,4 +78,5 @@ test('local Supabase adapter never opens cloud services and labels providers unt
   await assert.rejects(service.saveProvider({ enabled: false }), error => error.getStatus() === 403);
   const cloud = new SupabaseService({ localDevelopment: false });
   assert.throws(() => cloud.localStorage, error => error.getStatus() === 404);
+  } finally { service.onModuleDestroy(); }
 }));

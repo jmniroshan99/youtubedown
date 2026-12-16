@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node test-schema.mjs"
+    "test": "node test-schema.mjs",
+    "test:nest-data": "node test-nest-data-access.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.14"

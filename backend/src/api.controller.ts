@@ -22,6 +22,7 @@ export class ApiController {
     if (user.is_anonymous || user.app_metadata?.role !== 'admin') fail(403, 'ADMIN_REQUIRED', 'Administrator access is required.');
   }
   private async rate(request: UserRequest, action: 'analyze' | 'create') {
+    if (!this.config.configured) fail(503, 'NOT_CONFIGURED', 'The download service has not been configured yet.');
     const guest = request.user.is_anonymous;
     await this.store.rate(request.user.id, action, action === 'analyze' ? guest ? 2 : 8 : guest ? 3 : 10);
     if (guest) {

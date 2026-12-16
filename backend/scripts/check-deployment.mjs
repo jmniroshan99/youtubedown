@@ -28,10 +28,19 @@ if (configured('SUPABASE_URL')) {
     if (resolved) {
       const headers = { apikey: env.SUPABASE_SECRET_KEY,
         ...(env.SUPABASE_SECRET_KEY.startsWith('eyJ') ? { Authorization: 'Bearer ' + env.SUPABASE_SECRET_KEY } : {}) };
-      try {
-        const response = await fetch(base + '/rest/v1/video_providers?select=id&limit=1', { headers, signal: AbortSignal.timeout(10000) });
-        report(response.ok, `Provider table is accessible (HTTP ${response.status})`); await response.body?.cancel();
-      } catch { report(false, 'Provider table could not be reached securely'); }
+      const tables = [
+        ['profiles', 'id,display_name'],
+        ['user_settings', 'user_id,theme,language'],
+        ['video_providers', 'id,domains,support_status'],
+      ];
+      const checks = await Promise.all(tables.map(async ([table, columns]) => {
+        try {
+          const response = await fetch(base + `/rest/v1/${table}?select=${columns}&limit=1`, { headers, signal: AbortSignal.timeout(10000) });
+          await response.body?.cancel();
+          return [response.ok, `${table} is accessible to the NestJS server (HTTP ${response.status})`];
+        } catch { return [false, `${table} could not be reached securely`]; }
+      }));
+      for (const [ok, message] of checks) report(ok, message);
       try {
         const response = await fetch(base + '/storage/v1/bucket/downloads', { headers, signal: AbortSignal.timeout(10000) });
         const bucket = response.ok ? await response.json() : null;
