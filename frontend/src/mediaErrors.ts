@@ -4,7 +4,7 @@ const messages: Record<string, string> = {
   PROCESSING_TIMEOUT: "Preparation took too long. Choose a smaller format or a shorter video.",
   MEDIA_NOT_INSTALLED: "The server's media tools are missing. Please contact the site owner.",
   WORKER_UNAVAILABLE: "Media processing is temporarily unavailable. Please try again shortly.",
-  SOURCE_AUTH_REQUIRED: "The source requires a login or verification. Try another public video.",
+  SOURCE_AUTH_REQUIRED: "The video site requires the download server to sign in or verify access. Your workspace is connected. Try a direct media link or another public video.",
   SOURCE_ACCESS_DENIED: "The source refused access to this video from the server.",
   TLS_VERIFICATION_FAILED: "The server could not verify the source's HTTPS certificate.",
   NETWORK_TIMEOUT: "The source took too long to respond. Please try again later.",

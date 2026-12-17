@@ -38,6 +38,8 @@ Defaults: output 100 MB, duration 30 minutes, processing 720 seconds, analysis 1
 
 Signed URLs last five minutes. Logical availability defaults to 30 minutes. Physical deletion follows hard expiry, including one hour of transfer grace, and the next sweep. Do not make the bucket public or delete files immediately after signing.
 
+If a guest can start analysis but gets `SOURCE_AUTH_REQUIRED`, the video provider has requested sign-in or verification from the worker. A source may behave differently on a local machine and on Netlify. Test a public direct MP4 link to check the download pipeline independently. Signing in to the app does not authenticate the worker with the video provider.
+
 1. Open `/backend/health`; require JSON `status: "ready"`. HTML means routing is wrong. Health checks configuration, the queue, the profile/settings/provider tables and the media build manifest; it does not prove a source download succeeds.
 2. Start a guest session, save a display name/theme in Settings, refresh, and confirm the values are retained. Confirm the browser uses the NestJS profile/settings routes rather than Supabase table requests.
 3. Analyze a short public video. Require actual formats. Select a smaller format and Download. Confirm a completed job and successful signed Storage download.

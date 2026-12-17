@@ -11,6 +11,8 @@ describe("source failure messages", () => {
   });
   it("explains source limitations without suggesting app login unlocks them", () => {
     expect(mediaFailureMessage("LOGIN_REQUIRED")).toContain("source requires its own account");
+    expect(mediaFailureMessage("SOURCE_AUTH_REQUIRED")).toContain("video site requires the download server");
+    expect(mediaFailureReference("SOURCE_AUTH_REQUIRED", "analysis")).toContain("SOURCE_AUTH_REQUIRED");
     expect(mediaFailureMessage("REGION_RESTRICTED")).toContain("this server cannot retrieve");
     expect(mediaFailureMessage("DRM_UNSUPPORTED")).toContain("cannot be downloaded here");
   });

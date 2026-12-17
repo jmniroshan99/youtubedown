@@ -10,7 +10,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const backend = join(root, 'backend');
 const saved = parseEnv(await readFile(join(backend, '.env'), 'utf8').catch(() => ''));
 const local = !process.argv.includes('--cloud') && (process.env.LOCAL_DEVELOPMENT ?? saved.LOCAL_DEVELOPMENT) !== 'false';
-const backendEnvironment = { ...process.env, LOCAL_DEVELOPMENT: String(local), NODE_ENV: 'development' };
+// Pass the parsed .env only to NestJS. Using Node's --env-file with watch
+// mode on Windows also watches its parent, including local SQLite writes.
+const backendEnvironment = { ...saved, ...process.env, LOCAL_DEVELOPMENT: String(local), NODE_ENV: 'development' };
 const directory = resolve(process.env.LOCAL_DATA_DIR || saved.LOCAL_DATA_DIR || join(backend, '.local-data'));
 await mkdir(directory, { recursive: true, mode: 0o700 });
 // Both local and cloud-backed development run media tools on this PC.
@@ -39,11 +41,18 @@ function launch(script, args, cwd = root, env = process.env) {
 const backendRequire = createRequire(join(backend, 'package.json'));
 const frontendRequire = createRequire(join(root, 'frontend/package.json'));
 const tsc = backendRequire.resolve('typescript/bin/tsc');
-const build = launch(tsc, ['-p', join(backend, 'tsconfig.json')]);
+// Reuse the first build so watch mode doesn't emit every file again while
+// NestJS is starting. A clean dist also clears this development-only cache.
+const compileArgs = ['-p', join(backend, 'tsconfig.json'), '--incremental',
+  '--tsBuildInfoFile', join(backend, 'dist', '.dev.tsbuildinfo')];
+const build = launch(tsc, compileArgs);
 const code = await new Promise(resolve => build.on('exit', resolve));
 if (code !== 0) process.exit(Number(code) || 1);
-launch(tsc, ['-p', join(backend, 'tsconfig.json'), '--watch', '--preserveWatchOutput']);
-launch('--watch', ['--env-file-if-exists=.env', 'dist/main.js'], backend, backendEnvironment);
+launch(tsc, [...compileArgs, '--watch', '--preserveWatchOutput']);
+// On Windows, watching every imported dependency can interrupt active local
+// downloads when files under node_modules receive change notifications.
+const watch = process.platform === 'win32' ? '--watch-path=dist' : '--watch';
+launch(watch, ['dist/main.js'], backend, backendEnvironment);
 if (!process.argv.includes('--backend-only')) {
   const vite = join(dirname(frontendRequire.resolve('vite/package.json')), 'bin/vite.js');
   launch(vite, ['--host', '127.0.0.1'], join(root, 'frontend'), {

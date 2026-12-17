@@ -18,6 +18,7 @@ Profile and preference reads/writes use the same `GET`/`PATCH /api/me/profile` a
 To test the cloud services locally, configure `backend/.env` and `frontend/.env.local`, run `npm run preflight`, then `npm run dev:cloud`. Preserve existing Supabase values when upgrading. `preflight` checks hosted service configuration; it does not block the local guest workspace.
 
 Windows users can run `setup.bat` then `start.bat`. Stop with Ctrl+C in that terminal.
+Restart the development server after changing `backend/.env`. On Windows the launcher watches compiled backend code so writes to the local database can finish without restarting NestJS.
 
 ## Netlify variables
 
