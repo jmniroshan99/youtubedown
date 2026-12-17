@@ -1,5 +1,7 @@
 [build]
   base = "backend"
+  # Both parts ship together. Build on first deploy or a manual rebuild too.
+  ignore = 'test -n "$CACHED_COMMIT_REF" && test "$CACHED_COMMIT_REF" != "$COMMIT_REF" && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../frontend ../netlify.toml'
   command = "npm ci --prefix ../frontend && npm run media:setup && npm run build && npm run build --prefix ../frontend"
   publish = "../frontend/dist"
   functions = "netlify/functions"

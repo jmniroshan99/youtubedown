@@ -22,6 +22,8 @@ Your Netlify account must support background functions. See [background function
 
 ## Runtime
 
+The [Netlify build filter](https://docs.netlify.com/build/configure-builds/ignore-builds/) runs from `backend`. The rule in `netlify.toml` checks that directory, `../frontend` and `../netlify.toml` so a frontend-only change also deploys. A first build or a rebuild of the same commit still runs.
+
 The browser calls `/backend/api/...` with a Supabase bearer token. A redirect before the SPA fallback routes these requests to NestJS, which verifies identities and validates bodies. Supabase's browser SDK still handles sign-in and session refresh. Profile/settings reads and writes use `GET`/`PATCH /api/me/profile` and `/api/me/settings`; the server derives the owner from the verified token rather than accepting a user ID in the body. Provider operations also go through NestJS. Application table credentials never reach the browser.
 
 Analysis/download requests store temporary, owner-scoped state and await acceptance of an HMAC-signed background invocation. The worker verifies its signature, claims the job and runs yt-dlp through a proxy that rejects private destinations and pins DNS answers. Media subprocesses receive no application credentials.
