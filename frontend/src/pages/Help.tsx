@@ -20,6 +20,10 @@ export default function Help() {
       "Paste a complete video URL to check available formats. Select Video or Audio, choose your preferred available quality, and select Download. Pasting or changing a selection never starts a processing job. A smaller MP4 with audio is suggested when available; you can choose another quality. No login credentials are required. After your Download request, the browser download starts when ready; select Save file if the browser requires another click.",
     ],
     [
+      "What if YouTube asks for verification?",
+      "YouTube decides which videos the download server can access. For your own upload, open YouTube Studio, select Content and choose Download from the video's menu. YouTube Premium also supports offline viewing for eligible videos on YouTube. Keep your Google credentials on YouTube.",
+    ],
+    [
       "Will my guest downloads stay available?",
       "Current jobs belong to the session saved in this browser and expire automatically. Clearing browser data, ending the session, switching accounts or using another device can make them inaccessible. Signing in does not transfer guest downloads.",
     ],
@@ -33,7 +37,7 @@ export default function Help() {
     ],
     [
       "Why is the service unavailable?",
-      "The download backend may be offline, still starting, or not configured. Site owners should follow START_HERE.md to connect the API, worker, Redis and Supabase.",
+      "The download backend may be offline, still starting, or missing its configuration. Site owners can follow START_HERE.md to check the API, worker and Supabase queue. Redis is optional.",
     ],
     [
       "Why can quality and file size vary?",

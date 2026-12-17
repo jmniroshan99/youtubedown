@@ -572,6 +572,35 @@ main {
   font-size: var(--text-xs);
   color: var(--muted);
 }
+.youtube-options {
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.youtube-options a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 13px;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.youtube-options a + a {
+  border-top: 1px solid var(--border);
+}
+.youtube-options a:hover,
+.youtube-options a:focus-visible {
+  background: var(--accent-bg);
+}
+.youtube-options small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  margin-top: 3px;
+}
 .offline-hint {
   display: flex;
   gap: 7px;
@@ -982,6 +1011,7 @@ main {
 .job-error {
   font-size: var(--text-xs);
   color: var(--danger);
+  overflow-wrap: anywhere;
   line-height: 1.7;
   margin-top: 10px;
 }
@@ -1703,6 +1733,17 @@ main {
   .job-card {
     padding: 17px;
     gap: 12px;
+  }
+  .job-details {
+    flex-basis: calc(100% - 52px);
+  }
+  .job-details .youtube-options a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 10px;
+  }
+  .job-details .youtube-options .icon-tile {
+    display: none;
   }
   .job-art {
     width: 40px;

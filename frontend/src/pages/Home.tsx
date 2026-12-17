@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Notice } from "../components/feedback";
 import { ServiceConnection } from "../components/ServiceStatus";
+import { YouTubeOptions } from "../components/YouTubeOptions";
 import { Button } from "../components/ui/button";
 import { ProcessingMark } from "../components/ProcessingMark";
 import { useApp } from "../context";
@@ -86,6 +87,7 @@ export default function Home({ serviceReady }: { serviceReady: boolean }) {
         </form>
         {message && <Notice>{message}</Notice>}
         {flow.error && <Notice kind="error">{flow.error}{flow.diagnostic && <p className="small-text">{flow.diagnostic}</p>}</Notice>}
+        {flow.phase === "failed" && <YouTubeOptions url={flow.url} code={flow.mediaErrorCode} />}
         {serviceReady && ["failed", "cancelled", "expired"].includes(flow.phase) && (
           <Button variant="secondary" size="small" onClick={() => void flow.retry()}><RefreshCw size={16} />Retry</Button>
         )}

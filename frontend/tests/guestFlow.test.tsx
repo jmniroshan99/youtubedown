@@ -108,6 +108,31 @@ function HealthAwareHome() {
   return <Home serviceReady={useServiceReady()} />;
 }
 
+it("shows YouTube options only after a source challenge and clears them on a new link", async () => {
+  const query = createQueryClient();
+  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith("/api/analyze/analysis-1")
+      ? Response.json({ status: "failed", error_code: "SOURCE_AUTH_REQUIRED" })
+      : normalFetch(url, init));
+  render(
+    <QueryClientProvider client={query}>
+      <AppProvider><MemoryRouter><Pages /></MemoryRouter></AppProvider>
+    </QueryClientProvider>,
+  );
+  const input = screen.getByLabelText("Video URL");
+  fireEvent.paste(input, { clipboardData: { getData: () => "https://youtu.be/Wu27X7KkJ_4?si=sample" } });
+  const watch = await screen.findByRole("link", { name: /Open on YouTube/ }, { timeout: 2500 });
+  expect(watch.getAttribute("href")).toBe("https://www.youtube.com/watch?v=Wu27X7KkJ_4");
+  expect(watch.getAttribute("rel")).toContain("noreferrer");
+  expect(screen.getByRole("link", { name: /Open YouTube Studio/ }).getAttribute("href")).toBe("https://studio.youtube.com/");
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/downloads"))).toBe(false);
+  fireEvent.change(input, { target: { value: "" } });
+  expect(screen.queryByLabelText("YouTube download options")).toBeNull();
+  query.clear();
+});
+
 it("keeps a pasted link while offline, then checks only the latest link after Check connection succeeds", async () => {
   const query = createQueryClient();
   const health = (status: string) => new Response(JSON.stringify({ status }), {

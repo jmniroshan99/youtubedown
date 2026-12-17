@@ -13,6 +13,7 @@ import {
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Busy, Notice } from "../components/feedback";
+import { YouTubeOptions } from "../components/YouTubeOptions";
 import { Button } from "../components/ui/button";
 import { ProcessingMark } from "../components/ProcessingMark";
 import { useApp } from "../context";
@@ -199,6 +200,7 @@ export default function Downloads() {
                     <br />{mediaFailureReference(job.error_code, job.error_stage ?? "download")}
                   </p>
                 )}
+                {job.status === "failed" && <YouTubeOptions url={job.source_url} code={job.error_code} />}
                 {job.status === "completed" && job.expires_at && (
                   <p className="progress-info">
                     {"File expires:"}{" "}

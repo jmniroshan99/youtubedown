@@ -90,7 +90,7 @@ export function useAutoDownload(serviceReady: boolean) {
   const [kind, setKind] = useState<Format["kind"]>("video");
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
-  const [diagnostic, setDiagnostic] = useState("");
+  const [failure, setFailure] = useState<{ reference: string; mediaCode?: string }>();
   const [note, setNote] = useState("");
   const [downloadStarted, setDownloadStarted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -112,7 +112,7 @@ export function useAutoDownload(serviceReady: boolean) {
   const fail = useCallback((action: Action, exc: unknown) => {
     if (action.controller.signal.aborted || !mounted.current || current.current !== action) return;
     setError(errorMessage(exc));
-    if (exc instanceof SessionError) setDiagnostic(`Reference: ${exc.code} · Stage: session`);
+    if (exc instanceof SessionError) setFailure({ reference: `Reference: ${exc.code} · Stage: session` });
     if (expiredRequest(exc)) {
       action.expired = true;
       if (action.job) { action.job = { ...action.job, status: "expired" }; setJob(action.job); }
@@ -151,7 +151,7 @@ export function useAutoDownload(serviceReady: boolean) {
       await savePreparedVideo(next.id, signal);
       if (mounted.current && current.current === action) setDownloadStarted(true);
     } else if (next.status === "failed") {
-      setDiagnostic(mediaFailureReference(next.error_code, next.error_stage ?? "download"));
+      setFailure({ mediaCode: next.error_code, reference: mediaFailureReference(next.error_code, next.error_stage ?? "download") });
       throw new Error(mediaFailureMessage(next.error_code, "download"));
     }
   }, [query]);
@@ -187,7 +187,7 @@ export function useAutoDownload(serviceReady: boolean) {
     const action: Action = { url: normalized, controller: new AbortController(), key: crypto.randomUUID() };
     current.current = action;
     const signal = action.controller.signal;
-    setAnalysis(undefined); setAnalysisId(""); setJob(undefined); setSelected(""); setError(""); setDiagnostic(""); setNote(""); setDownloadStarted(false); setPhase("starting");
+    setAnalysis(undefined); setAnalysisId(""); setJob(undefined); setSelected(""); setError(""); setFailure(undefined); setNote(""); setDownloadStarted(false); setPhase("starting");
     try {
       const configurationError = checkApiBase(apiBase);
       if (configurationError) throw new Error(configurationError);
@@ -216,7 +216,7 @@ export function useAutoDownload(serviceReady: boolean) {
       }
       signal.throwIfAborted();
       if (result.status !== "completed") {
-        setDiagnostic(mediaFailureReference(result.error_code, result.error_stage ?? "analysis"));
+        setFailure({ mediaCode: result.error_code, reference: mediaFailureReference(result.error_code, result.error_stage ?? "analysis") });
         throw new Error(mediaFailureMessage(result.error_code, "analysis", result.download_limits));
       }
       setAnalysis(result);
@@ -238,7 +238,7 @@ export function useAutoDownload(serviceReady: boolean) {
     input.current = value;
     clearTimeout(timer.current);
     cancelPrevious(); current.current = undefined;
-    setAnalysis(undefined); setAnalysisId(""); setJob(undefined); setError(""); setDiagnostic(""); setNote(""); setDownloadStarted(false); setPhase("idle");
+    setAnalysis(undefined); setAnalysisId(""); setJob(undefined); setError(""); setFailure(undefined); setNote(""); setDownloadStarted(false); setPhase("idle");
   }, [cancelPrevious]);
 
   // Keep a pasted link local until health is ready. Only a fresh, idle input
@@ -284,7 +284,7 @@ export function useAutoDownload(serviceReady: boolean) {
         const action: Action = { ...old, controller: new AbortController() };
         action.preparing = true;
         current.current = action;
-        setError(""); setDownloadStarted(false);
+        setError(""); setFailure(undefined); setDownloadStarted(false);
         try {
           const session = await ensure.current();
           action.controller.signal.throwIfAborted();
@@ -299,7 +299,7 @@ export function useAutoDownload(serviceReady: boolean) {
     old.retryKey = action.retryKey;
     action.preparing = true;
     current.current = action;
-    setError(""); setDownloadStarted(false); setPhase(active.has(old.job.status) ? old.job.status : "creating");
+    setError(""); setFailure(undefined); setDownloadStarted(false); setPhase(active.has(old.job.status) ? old.job.status : "creating");
     try {
       const session = await ensure.current();
       action.controller.signal.throwIfAborted();
@@ -336,7 +336,7 @@ export function useAutoDownload(serviceReady: boolean) {
     const action: Action = { url: old.url, analysisId: old.analysisId, controller: new AbortController(), key: !old.job && old.format?.id === format.id ? old.key : crypto.randomUUID() };
     action.preparing = true;
     current.current = action;
-    setJob(undefined); setError(""); setDiagnostic(""); setDownloadStarted(false); setPhase("creating");
+    setJob(undefined); setError(""); setFailure(undefined); setDownloadStarted(false); setPhase("creating");
     try {
       const session = await ensure.current();
       action.controller.signal.throwIfAborted();
@@ -353,5 +353,5 @@ export function useAutoDownload(serviceReady: boolean) {
   }, [analysis]);
 
   const reusePrepared = job?.status === "completed" && current.current?.format?.id === selected;
-  return { url, changeURL, run: () => run(input.current), analysis, analysisId, job, selected, setSelected, kind, changeKind, formats: analysis ? selectableFormats(analysis, kind) : [], phase, error, diagnostic, note, downloadStarted, saving, save, cancel, retry, prepareSelected, reusePrepared, processing: ["starting", "analyzing", "creating", ...active].includes(phase) };
+  return { url, changeURL, run: () => run(input.current), analysis, analysisId, job, selected, setSelected, kind, changeKind, formats: analysis ? selectableFormats(analysis, kind) : [], phase, error, diagnostic: failure?.reference ?? "", mediaErrorCode: failure?.mediaCode, note, downloadStarted, saving, save, cancel, retry, prepareSelected, reusePrepared, processing: ["starting", "analyzing", "creating", ...active].includes(phase) };
 }
